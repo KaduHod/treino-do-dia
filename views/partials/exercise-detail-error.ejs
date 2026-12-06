@@ -1,7 +1,7 @@
-<div class="p-5">
+  <div class="prumo-dialog-body">
   <div class="flex items-start justify-between gap-4">
     <div>
-      <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-rose-700">Detalhes indisponíveis</p>
+      <p class="prumo-eyebrow">Detalhes indisponíveis</p>
       <h2 class="mt-1 font-display text-lg font-semibold leading-snug text-ink">
         Não foi possível carregar o exercício<% if (exerciseId) { %> #<%= exerciseId %><% } %>
       </h2>
@@ -14,7 +14,7 @@
     >✕</button>
   </div>
 
-  <p class="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"><%= message %></p>
+    <p class="prumo-empty prumo-error mt-3 px-3 py-2 text-xs"><%= message %></p>
 
   <div class="mt-4 flex justify-end">
     <button

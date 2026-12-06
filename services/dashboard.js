@@ -51,6 +51,8 @@ export async function buildStatsView(date) {
     entries,
     stats: summarize(entries),
     registeredIds: new Set(entries.map((entry) => entry.exerciseId)),
+    elapsedSeconds: null,
+    routineCount: null,
   };
 }
 

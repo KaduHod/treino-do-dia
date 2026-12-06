@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light" data-theme-mode="system">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f8fafb" />
+  <title>Prumo — <%= page.title %></title>
+  <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+  <link rel="preload" href="/fonts/FunnelDisplay-VariableFont_wght.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="preload" href="/fonts/Xmind-Regular.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="stylesheet" href="/css/prumo.css" />
+  <script>(function(){let m='system';try{m=localStorage.getItem('prumo-theme-mode')||localStorage.getItem('treino-theme-mode')||'system';if(m==='system'){const old=localStorage.getItem('treino-theme');if(['noir','meia-noite','carmim'].includes(old))m='dark';else if(old&&old!=='terroso')m='light'}}catch(e){}if(!['light','dark','system'].includes(m))m='system';document.documentElement.dataset.themeMode=m;document.documentElement.dataset.theme=m==='dark'||(m==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'})()</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    const t = (name) => `rgb(var(--c-${name}) / <alpha-value>)`;
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream:t('cream'),surface:t('surface'),ink:t('ink'),bark:t('bark'),moss:t('moss'),olive:t('olive'),
+            sage:t('sage'),sand:t('sand'),gold:t('gold'),mist:'var(--prumo-mist)',muted:'var(--prumo-muted)',edge:'var(--prumo-border)',
+            'on-primary':t('on-primary'),'primary-hover':t('primary-hover'),inverted:t('inverted'),'on-inverted':t('on-inverted')
+          },
+          fontFamily:{sans:['Xmind','system-ui','sans-serif'],display:['Funnel Display','system-ui','sans-serif']},
+          boxShadow:{card:'var(--shadow-card)',soft:'var(--shadow-soft)'},
+          maxWidth:{prumo:'1240px'}
+        }
+      }
+    };
+  </script>
+  <script src="https://unpkg.com/htmx.org@2.0.11/dist/htmx.min.js" defer></script>
+</head>
+<body><div class="prumo-shell">
+  <header class="prumo-header">
+    <a class="prumo-brand" href="/" aria-label="Prumo — Treino"><img src="/assets/prumo-logo.svg" alt="Prumo" width="132" height="26" /></a>
+    <nav aria-label="Navegação principal"><% navigation.forEach(function(item){ %><a class="prumo-nav-link" href="<%= item.href %>" hx-get="<%= item.href %>" hx-target="#app-content" hx-swap="innerHTML" hx-push-url="<%= item.href %>" <%= item.active?'aria-current="page"':'' %>><%= item.label %></a><% }) %></nav>
+    <div class="prumo-header-controls"><button class="prumo-icon-button prumo-settings-button" type="button" data-open-settings aria-label="Abrir configurações"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"></path><path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 0 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 0 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0V4a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 1z"></path></svg></button></div>
+  </header>
+  <main id="app-content" class="prumo-main" aria-live="polite"><%- include(page.template.startsWith('partials/') ? `../${page.template}` : page.template.split('/').pop(),{view,formatNumber,roleLabel,muscleIconGroup}) %></main>
+  <footer class="mt-8 flex w-[var(--prumo-frame)] max-w-prumo flex-col gap-1 border-t border-edge pt-4 text-[11px] text-muted mx-auto sm:flex-row sm:items-center sm:justify-between"><p>Prumo · API de exercícios integrada</p><p>Express · HTMX · Tailwind CSS · MySQL</p></footer>
+</div>
+<nav class="prumo-nav-mobile" aria-label="Navegação inferior"><% navigation.forEach(function(item,index){ %><a class="prumo-mobile-link" href="<%= item.href %>" hx-get="<%= item.href %>" hx-target="#app-content" hx-swap="innerHTML" hx-push-url="<%= item.href %>" <%= item.active?'aria-current="page"':'' %>><% if(index===0){ %><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H20v16H5.5A1.5 1.5 0 0 0 4 21.5z"></path><path d="M8 8h8M8 12h8M8 16h5"></path></svg><% }else if(index===1){ %><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H20v18H6.5A1.5 1.5 0 0 1 5 19.5z"></path><path d="M8 7h8M8 11h6"></path></svg><% }else if(index===2){ %><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l4-5 4 3 6-8M14 6h5v5"></path></svg><% }else{ %><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20v-2a7 7 0 0 1 14 0v2"></path></svg><% } %><span><%= item.label %></span></a><% }) %></nav>
+<dialog id="settings-dialog" class="prumo-dialog" aria-labelledby="settings-title"><div class="prumo-dialog-head"><div><p class="prumo-eyebrow">PRUMO / PREFERÊNCIAS</p><h2 id="settings-title">Configurações</h2></div><button class="prumo-icon-button" type="button" data-close-dialog aria-label="Fechar configurações"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg></button></div><div class="prumo-dialog-body"><p class="prumo-eyebrow">Aparência</p><div class="prumo-theme-options" role="group" aria-label="Modo de aparência"><button type="button" class="prumo-theme-option" data-theme-choice="light" aria-pressed="false">Claro</button><button type="button" class="prumo-theme-option" data-theme-choice="dark" aria-pressed="false">Escuro</button><button type="button" class="prumo-theme-option" data-theme-choice="system" aria-pressed="false">Sistema</button></div></div></dialog>
+<div id="toast" class="prumo-toast hidden" role="status" aria-live="polite"></div><dialog id="exercise-modal" aria-label="Detalhes do exercício" class="prumo-dialog"></dialog><dialog id="reference-modal" aria-label="Referência muscular" class="prumo-dialog"></dialog><script src="/js/app.js" defer></script></body></html>

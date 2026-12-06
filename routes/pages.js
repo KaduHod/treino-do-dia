@@ -6,6 +6,34 @@ import { getReference } from '../services/exerciseApi.js';
 
 const router = Router();
 
+function pageNavigation(active) {
+  return [
+    { key: 'training', label: 'Treino', href: '/' },
+    { key: 'library', label: 'Biblioteca', href: '/library' },
+    { key: 'evolution', label: 'Evolução', href: '/evolution' },
+    { key: 'profile', label: 'Perfil', href: '/profile' },
+  ].map((item) => ({ ...item, active: item.key === active }));
+}
+
+function renderPage(req, res, page, locals = {}) {
+  const pageLocals = {
+    view: {},
+    formatNumber: req.app.locals.formatNumber,
+    roleLabel: req.app.locals.roleLabel,
+    muscleIconGroup: req.app.locals.muscleIconGroup,
+    ...locals,
+    page,
+    navigation: pageNavigation(page.active),
+  };
+  if (req.get('HX-Request') === 'true') return res.render(page.template, pageLocals);
+  return res.render('pages/shell', pageLocals);
+}
+
+async function buildWorkoutView(query) {
+  const date = normalizeDate(query.date);
+  return buildDayView({ date, ...catalogFilters(query) });
+}
+
 function catalogFilters(query) {
   return {
     search: typeof query.search === 'string' ? query.search : '',
@@ -16,18 +44,51 @@ function catalogFilters(query) {
 router.get(
   '/',
   asyncHandler(async (req, res) => {
-    const date = normalizeDate(req.query.date);
-    const view = await buildDayView({ date, ...catalogFilters(req.query) });
-    res.render('index', { view });
+    const view = await buildWorkoutView(req.query);
+    if (req.get('HX-Request') === 'true') {
+      return res.render('partials/content', {
+        view,
+        formatNumber: req.app.locals.formatNumber,
+        roleLabel: req.app.locals.roleLabel,
+        muscleIconGroup: req.app.locals.muscleIconGroup,
+      });
+    }
+    renderPage(req, res, { active: 'training', title: 'Meu treino', template: 'partials/content' }, { view });
   }),
 );
+
+router.get('/library', asyncHandler(async (req, res) => {
+  const view = await buildWorkoutView(req.query);
+  renderPage(req, res, { active: 'library', title: 'Biblioteca', template: 'pages/library' }, { view });
+}));
+
+router.get('/evolution', (req, res) => {
+  renderPage(req, res, { active: 'evolution', title: 'Evolução', template: 'pages/evolution' });
+});
+
+router.get('/profile', (req, res) => {
+  renderPage(req, res, { active: 'profile', title: 'Perfil', template: 'pages/profile' });
+});
+
+router.get('/session', asyncHandler(async (req, res) => {
+  const date = normalizeDate(req.query.date);
+  renderPage(req, res, { active: 'training', title: 'Execução', template: 'pages/session' }, {
+    view: { date },
+  });
+}));
 
 router.get(
   '/day',
   asyncHandler(async (req, res) => {
-    const date = normalizeDate(req.query.date);
-    const view = await buildDayView({ date, ...catalogFilters(req.query) });
-    res.render('partials/content', { view });
+    const view = await buildWorkoutView(req.query);
+    res.render(req.get('HX-Request') === 'true' ? 'partials/content' : 'pages/shell', {
+      view,
+      page: { active: 'training', title: 'Meu treino', template: 'partials/content' },
+      navigation: pageNavigation('training'),
+      formatNumber: req.app.locals.formatNumber,
+      roleLabel: req.app.locals.roleLabel,
+      muscleIconGroup: req.app.locals.muscleIconGroup,
+    });
   }),
 );
 

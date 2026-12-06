@@ -1,24 +1,16 @@
 <div
   id="day-stats"
-  class="grid grid-cols-2 gap-3 border-b border-sand/60 px-5 py-4 sm:grid-cols-4"
+  class="prumo-stats"
   <%- typeof oob !== 'undefined' && oob ? 'hx-swap-oob="outerHTML"' : '' %>
 >
-  <div class="rounded-xl bg-cream/80 px-3 py-2 ring-1 ring-sand/50">
+  <div class="prumo-stat prumo-stat-completed">
     <p class="text-[10px] font-semibold uppercase tracking-wide text-olive">Exercícios</p>
     <p class="mt-1 font-display text-lg font-semibold tabular-nums text-ink">
       <%= view.stats.done %><span class="text-sm font-normal text-olive/70">/<%= view.stats.total %></span>
     </p>
   </div>
-  <div class="rounded-xl bg-cream/80 px-3 py-2 ring-1 ring-sand/50">
-    <p class="text-[10px] font-semibold uppercase tracking-wide text-olive">Séries</p>
-    <p class="mt-1 font-display text-lg font-semibold tabular-nums text-ink"><%= formatNumber(view.stats.sets) %></p>
-  </div>
-  <div class="rounded-xl bg-cream/80 px-3 py-2 ring-1 ring-sand/50">
-    <p class="text-[10px] font-semibold uppercase tracking-wide text-olive">Repetições</p>
-    <p class="mt-1 font-display text-lg font-semibold tabular-nums text-ink"><%= formatNumber(view.stats.reps) %></p>
-  </div>
-  <div class="rounded-xl bg-moss px-3 py-2 ring-1 ring-moss">
-    <p class="text-[10px] font-semibold uppercase tracking-wide text-on-primary/80">Volume</p>
+  <div class="prumo-stat prumo-stat-volume">
+    <p class="text-[10px] font-semibold uppercase tracking-wide text-on-primary/80">Volume de treino</p>
     <p class="mt-1 font-display text-lg font-semibold tabular-nums text-on-primary">
       <%= formatNumber(view.stats.volume) %><span class="ml-1 text-xs font-normal text-on-primary/80">kg</span>
     </p>

@@ -1,0 +1,9 @@
+PRUMO — Referências de migração V46
+
+O HTML é referência visual, não arquitetura de produção. Preserve HTMX, Tailwind, Node.js, MySQL e a API Go existente.
+
+FONTES: copie os arquivos originais enviados pela Natasha para references/fonts/ e também ao lado do HTML para visualizar a V46 sem alterar suas URLs relativas.
+Arquivos necessários: FunnelDisplay-VariableFont_wght.ttf, Xmind-Light.ttf, Xmind-Regular.ttf, Xmind-Medium.ttf, Xmind-SemiBold.ttf.
+Confira a licença de uso web da Xmind. Funnel Display utiliza SIL OFL.
+
+ASSETS: extraídos dos dados incorporados na V46. As fotos e ilustrações são referências de protótipo; confirme os direitos de uso antes da publicação. O SVG é a logo usada no protótipo. Os demais exercícios devem usar os dados e mídias da API Go, não URLs provisórias.

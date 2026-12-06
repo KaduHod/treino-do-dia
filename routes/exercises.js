@@ -19,7 +19,13 @@ router.get(
       search: typeof req.query.search === 'string' ? req.query.search : '',
       group: typeof req.query.group === 'string' ? req.query.group : '',
     });
-    res.render('partials/exercise-list', { view });
+    const currentUrl = req.get('HX-Current-URL') || '';
+    const onLibrary = new URL(currentUrl || 'http://localhost/').pathname === '/library'
+      || req.get('HX-Target') === 'exercise-list';
+    res.render('partials/exercise-list', {
+      view,
+      onLibrary,
+    });
   }),
 );
 
@@ -33,6 +39,8 @@ router.get(
     const date = normalizeDate(req.query.date);
     const exerciseId = Number(req.params.id);
     const view = await buildStatsView(date);
+    const currentUrl = req.get('HX-Current-URL') || '';
+    const onLibrary = new URL(currentUrl || 'http://localhost/').pathname === '/library';
 
     if (!Number.isInteger(exerciseId) || exerciseId <= 0) {
       return res.render('partials/exercise-detail-error', {
@@ -44,11 +52,19 @@ router.get(
 
     try {
       const exercise = await getExercise(exerciseId);
-      res.render('partials/exercise-detail', {
-        view,
-        exercise,
-        registered: view.registeredIds.has(exercise.id),
-      });
+      const registered = view.registeredIds.has(exercise.id);
+      if (req.query.mode === 'register') {
+        const rawGroup = exercise.groups.find((name) => req.app.locals.muscleIconGroup(name));
+        const entry = view.entries.find((item) => item.exerciseId === exercise.id);
+        return res.render('partials/exercise-registration', {
+          view,
+          exercise,
+          entry,
+          registered,
+          registrationIconGroup: rawGroup ? req.app.locals.muscleIconGroup(rawGroup) : '',
+        });
+      }
+      return res.render('partials/exercise-detail', { view, exercise, registered, onLibrary });
     } catch (error) {
       res.render('partials/exercise-detail-error', {
         view,

@@ -1,2 +1,2 @@
-<%- include('entry-row', { view, entry, error, justSaved }) %>
+<% if (typeof error !== 'undefined' && error) { %><%- include('entry-row', { view, entry, error, justSaved }) %><% } else if (typeof rowOnly !== 'undefined' && rowOnly) { %><%- include('entry-row', { view, entry, justSaved }) %><% } else { %><%- include('day-panel', { view }) %><% } %>
 <%- include('day-stats', { view, oob: true }) %>

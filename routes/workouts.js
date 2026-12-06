@@ -55,6 +55,9 @@ router.post(
     });
 
     const view = await buildStatsView(date);
+    if (req.get('HX-Target') === `ex-${exercise.id}`) {
+      return res.render('partials/library-exercise-row', { view, exercise });
+    }
     res.render('partials/day-mutation', { view, oobExercise: exercise });
   }),
 );
@@ -100,13 +103,18 @@ router.patch(
     }
 
     const view = await buildStatsView(date);
+    if (req.get('HX-Target') === 'day-panel') {
+      return res.render('partials/day-mutation', { view });
+    }
     const entry = view.entries.find((item) => item.exerciseId === exerciseId);
+    const rowOnly = req.get('HX-Target') === `entry-${exerciseId}`;
 
     res.render('partials/entry-response', {
       view,
       entry,
       error,
       justSaved: !error,
+      rowOnly,
     });
   }),
 );

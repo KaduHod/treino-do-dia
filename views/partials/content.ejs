@@ -1,4 +1,45 @@
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-  <%- include('day-panel', { view }) %>
-  <%- include('catalog', { view }) %>
-</div>
+<section id="training-page" class="prumo-page training-view" aria-label="Treino">
+  <div class="top training-top">
+    <div><div class="eyebrow">PRUMO / SEU RITMO</div><h1>Meu treino.</h1></div>
+    <span class="badge">Registro automático</span>
+  </div>
+  <% const weekStart = new Date(`${view.date}T12:00:00`); weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7)); %>
+  <% const nextEntry = view.entries.find(entry => !entry.done); %>
+  <% const progress = view.stats.total ? Math.round(view.stats.done / view.stats.total * 100) : 0; %>
+  <% const workoutGroups = [...new Set(view.entries.flatMap(entry => entry.groups || []))]; %>
+  <div class="home-grid">
+    <section class="training-calendar">
+      <div class="line">
+        <b><%= view.dateLabel.replace(/^./,character=>character.toLocaleUpperCase('pt-BR')) %></b>
+        <input id="calendar-date" type="date" value="<%= view.date %>" data-calendar-date aria-label="Data do treino" />
+      </div>
+      <nav class="week week-bubbles" aria-label="Semana selecionada">
+        <% ['SEG','TER','QUA','QUI','SEX','SÁB','DOM'].forEach(function(label,index){const day=new Date(weekStart);day.setDate(weekStart.getDate()+index);const iso=`${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`; %>
+          <a href="/?date=<%= iso %>" data-date-link="<%= iso %>" class="<%= iso===view.date?'sel':'' %>" <%= iso===view.date?'aria-current="date"':'' %>><small><%= label %></small><span><%= day.getDate() %></span></a>
+        <% }) %>
+      </nav>
+      <div class="tools-row" aria-label="Rotinas">
+        <button type="button" disabled aria-disabled="true" title="Rotinas indisponíveis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg> Minhas rotinas <span class="routine-count">—</span></button>
+        <button type="button" disabled aria-disabled="true" title="Repetir treino indisponível"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/></svg> Repetir treino</button>
+        <button type="button" disabled aria-disabled="true" title="Salvar rotina indisponível"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg> Salvar rotina</button>
+      </div>
+    </section>
+    <section class="home-feature">
+      <div class="hero workout-hero home-photo" style="background-image:url('/assets/treino.webp')" aria-label="Treino do dia">
+        <div class="hero-topline"><p class="eyebrow">PROCESSO DO TREINO</p><span class="hero-chip"><%= view.isToday?'SESSÃO DE HOJE':'TREINO DO DIA' %></span></div>
+        <h2><%= workoutGroups.length?workoutGroups.slice(0,2).join(' + '):'Seu próximo treino.' %></h2>
+        <div class="hero-meta"><span><%= view.entries.length %> exercícios</span><span><%= view.stats.done %>/<%= view.stats.total %> concluídos</span></div>
+        <div class="hero-cta-row"><a href="/session?date=<%= view.date %>" class="hero-start"><span class="hero-start-icon" aria-hidden="true">→</span><span>Acessar treino</span></a><button type="button" class="hero-glass" disabled aria-disabled="true" title="Finalização de sessão indisponível">Finalizar</button></div>
+        <div class="hero-progress-blur"><b><%= nextEntry?nextEntry.name:(view.entries.length?'Tudo concluído':'—') %></b><i style="--p:<%= progress %>%"></i><span><%= view.stats.done %>/<%= view.stats.total %> séries</span></div>
+      </div>
+    </section>
+    <section class="home-metrics" aria-label="Indicadores do treino">
+      <article class="mini-metric"><small>Tempo de treino</small><strong><%= Number.isFinite(view.elapsedSeconds)?formatDuration(view.elapsedSeconds):'—' %></strong><span><%= Number.isFinite(view.elapsedSeconds)?'Duração da sessão':'Sessão ainda não iniciada' %></span></article>
+      <div class="mini-metric"><small>Séries realizadas</small><strong><%= view.stats.done %><em> / <%= view.stats.total %></em></strong><div class="metric-foot"><span><%= view.stats.done %> exercícios concluídos</span><div class="mini-track"><i style="width:<%= progress %>%"></i></div></div></div>
+    </section>
+    <section class="home-exercises">
+      <div class="line section"><div><div class="eyebrow">SEU PLANO</div><h2>Seus exercícios.</h2></div><a class="ghost" href="/library?date=<%= view.date %>" data-nav-link="library">+ Adicionar</a></div>
+      <div id="day-panel" data-date="<%= view.date %>"><%- include('day-panel',{view}) %></div>
+    </section>
+  </div>
+</section>

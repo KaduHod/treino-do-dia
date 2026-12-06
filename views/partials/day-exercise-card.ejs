@@ -1,0 +1,16 @@
+<article id="day-exercise-<%= entry.exerciseId %>" class="prumo-day-exercise-card">
+  <div class="prumo-day-exercise-art" aria-hidden="true">
+    <% if (entry.groups.length === 1) { %><%- include('muscle-icon', { group: entry.groups[0] }) %><% } else { %><span class="prumo-placeholder-mark"><svg viewBox="0 0 24 24"><path d="M4 8h3m10 0h3M7 5v6m10-6v6M4 16h3m10 0h3M7 13v6m10-6v6"></path></svg></span><% } %>
+  </div>
+  <div class="prumo-day-exercise-content">
+    <div class="prumo-day-exercise-state"><%= entry.done ? 'CONCLUÍDO' : 'PLANEJADO' %></div>
+    <h3><%= entry.name %></h3>
+    <% if (entry.groups.length) { %><p><%= entry.groups.join(' · ') %></p><% } %>
+    <span class="prumo-real-progress"><%= entry.done ? 'Concluído' : 'Pendente' %><% if (entry.weight > 0) { %> · <%= formatNumber(entry.weight) %> kg<% } %></span>
+  </div>
+  <a class="prumo-library-open prumo-day-detail-link" href="/exercises/<%= entry.exerciseId %>?date=<%= encodeURIComponent(view.date) %>" hx-get="/exercises/<%= entry.exerciseId %>?date=<%= encodeURIComponent(view.date) %>" hx-target="#exercise-modal" hx-swap="innerHTML">Ver exercício <span aria-hidden="true">→</span></a>
+  <details class="prumo-register-disclosure" data-register-disclosure>
+    <summary><span>Ver e registrar</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary>
+    <div class="prumo-register-fields"><%- include('entry-row', { view, entry }) %></div>
+  </details>
+</article>

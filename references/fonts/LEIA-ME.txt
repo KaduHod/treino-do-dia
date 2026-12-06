@@ -1,0 +1,3 @@
+copie os arquivos originais enviados pela Natasha para references/fonts/ e também ao lado do HTML para visualizar a V46 sem alterar suas URLs relativas.
+Arquivos necessários: FunnelDisplay-VariableFont_wght.ttf, Xmind-Light.ttf, Xmind-Regular.ttf, Xmind-Medium.ttf, Xmind-SemiBold.ttf.
+Confira a licença de uso web da Xmind. Funnel Display utiliza SIL OFL.

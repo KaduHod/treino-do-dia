@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { asyncHandler } from './lib/asyncHandler.js';
 import { roleLabel } from './lib/labels.js';
+import { muscleIconGroup } from './lib/muscleIcons.js';
 import pagesRouter from './routes/pages.js';
 import exercisesRouter from './routes/exercises.js';
 import workoutsRouter from './routes/workouts.js';
@@ -20,6 +21,7 @@ app.disable('x-powered-by');
 
 app.locals.apiBaseUrl = config.exercisesApiUrl;
 app.locals.roleLabel = roleLabel;
+app.locals.muscleIconGroup = muscleIconGroup;
 app.locals.formatNumber = (value) =>
   new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(Number(value) || 0);
 

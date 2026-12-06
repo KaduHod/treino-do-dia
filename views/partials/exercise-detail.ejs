@@ -96,7 +96,7 @@
         class="inline-flex items-center gap-2 rounded-xl bg-moss px-3.5 py-2 text-xs font-semibold text-on-primary shadow-soft ring-1 ring-gold/30 transition hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-gold/50"
         hx-post="/workouts/<%= view.date %>/entries"
         hx-vals='{"exerciseId": <%= exercise.id %>}'
-        hx-target="#day-panel"
+        hx-target="<%= typeof onLibrary !== 'undefined' && onLibrary ? `#ex-${exercise.id}` : '#day-panel' %>"
         hx-swap="outerHTML"
         hx-on::after-request="if (event.detail.successful) this.closest('dialog').close()"
       >

@@ -1,0 +1,6 @@
+<section id="library-page" class="library-view" aria-labelledby="library-title">
+  <input id="calendar-date" type="hidden" value="<%= view.date %>" />
+  <div class="top"><div><div class="eyebrow">Movimento / Catálogo</div><h1 id="library-title">Biblioteca.</h1></div><span class="badge"><%= view.exercises.length %> exercícios</span></div>
+  <section class="library-banner"><div><div class="eyebrow">PRUMO / EXERCISE INDEX</div><h2>Explore seu<br />próximo movimento.</h2><p>Encontre exercícios por grupo muscular.</p></div></section>
+  <%- include('../partials/catalog', { view, onLibrary: true }) %>
+</section>

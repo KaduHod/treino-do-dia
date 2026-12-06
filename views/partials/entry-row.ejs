@@ -2,7 +2,7 @@
   id="entry-<%= entry.exerciseId %>"
   class="entry-row flex flex-col gap-3 rounded-2xl border p-3 transition sm:flex-row sm:flex-wrap sm:items-center <%= entry.done ? 'border-sage/70 bg-sage/10' : 'border-sand/80 bg-surface' %>"
   hx-patch="/workouts/<%= view.date %>/entries/<%= entry.exerciseId %>"
-  hx-target="this"
+  hx-target="#entry-<%= entry.exerciseId %>"
   hx-swap="outerHTML"
   hx-trigger="change"
 >

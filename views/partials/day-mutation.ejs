@@ -1,4 +1,7 @@
-<%- include('day-panel', { view }) %>
+<div id="day-panel" data-date="<%= view.date %>" hx-swap-oob="outerHTML">
+  <%- include('day-panel', { view }) %>
+</div>
+<%- include('day-stats', { view, oob: true }) %>
 <% if (typeof oobExercise !== 'undefined' && oobExercise) { %>
   <%- include('exercise-item', { view, exercise: oobExercise, oob: true }) %>
 <% } %>

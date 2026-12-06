@@ -1,0 +1,18 @@
+<div class="quick-sheet" data-registration-sheet data-exercise-id="<%= exercise.id %>" data-date="<%= view.date %>">
+  <div class="sheet-head">
+    <div><div class="eyebrow">PRUMO / REGISTRO INDIVIDUAL</div><h2 id="sheetTitle"><%= exercise.name %></h2></div>
+    <button type="button" class="sheet-close" data-modal-close aria-label="Fechar janela">×</button>
+  </div>
+  <div class="sheet-body registration-scroll">
+    <div class="quick-cover"><div class="registration-visual"><%- include('muscle-icon',{iconGroup:registrationIconGroup}) %></div></div>
+    <div class="quick-tags"><% (exercise.groups||[]).forEach(function(group){ %><span><%= group %></span><% }) %><% if(!exercise.groups.length){ %><span>Grupo muscular não informado</span><% } %></div>
+    <section class="quick-registration" aria-labelledby="registration-title">
+      <div class="quick-section-head"><div><div class="eyebrow">REGISTRO DO DIA</div><h3 id="registration-title">Suas séries.</h3></div><span class="quick-count"><%= entry?.done ? 'Concluído' : entry ? 'Pendente' : 'Novo' %></span></div>
+      <div class="quick-progress"><i style="width:<%= entry?.done ? '100%' : entry ? '50%' : '0%' %>"></i></div>
+      <% if(entry){ %><div class="quick-table"><%- include('entry-row',{view,entry}) %></div><% } else { %><p class="registration-empty">Adicione pela Biblioteca para começar o registro neste dia.</p><% } %>
+    </section>
+    <% if(exercise.description){ %><section class="quick-info"><h3>Como executar</h3><p><%= exercise.description %></p></section><% } %>
+    <section class="quick-info"><h3>Musculatura e movimento</h3><div class="registration-mappings"><% exercise.mappings.forEach(function(mapping){ %><div><span><%= mapping.muscle_group %></span><strong><%= mapping.muscle_portion %></strong><small><%= mapping.joint %> · <%= mapping.movement %> · <%= roleLabel(mapping.role) %></small></div><% }) %></div></section>
+  </div>
+  <div class="sheet-footer"><button type="button" class="primary" data-registration-close>Concluir registro</button></div>
+</div>
