@@ -4,7 +4,7 @@
 > `references/AGENTS.md`; as decisões aprovadas, em `references/DECISIONS.md`; o estado
 > detalhado, em `references/HANDOFF.md`.
 >
-> Atualizado em: 06/12/2026 · Branch: `redesign/prumo-v46`
+> Atualizado em: 06/12/2026 · Checkpoint pós-Fase 4B · Branch: `redesign/prumo-v46`
 
 ## 1. Visão geral
 
@@ -14,15 +14,17 @@
 | 01 | Design system e fundação visual | Concluída | 00 |
 | 02 | Shell, navegação e componentes globais | Concluída | 01 |
 | 03 | Redesign das telas existentes com dados reais | Concluída no escopo visual/estrutural; validação funcional dos fluxos de escrita pendente | 01, 02 |
-| 04 | **Modelagem MySQL** | **Não iniciada — próxima etapa** | 03 + autorização explícita |
-| 05 | Persistência e validação dos fluxos de escrita | Não iniciada | 04 |
-| 06 | Execução de treino | Não iniciada | 04, 05 |
-| 07 | Rotinas e recorrência | Não iniciada | 04, 05 (reusa 06) |
-| 08 | Evolução e histórico | Não iniciada | 04, 05, 06 |
-| 09 | Perfil, metas, conquistas e autenticação | Não iniciada | 04, 05 |
-| 10 | Validação final e preparação para produção | **Bloqueada** | 05–09 + autorização explícita |
+| 04 | **Modelagem MySQL** | **4A/4B concluídas**: expansão `0001`–`0002` aplicada e validada; transição/contração pendentes | 03 + autorização explícita |
+| 05 | **Implementação e transição** | **Não iniciada** (5A é a próxima; 5B/5C dependem dela) | 04B |
+| 06 | Rotinas e favoritos | Não iniciada | 04B, 5A, 5B |
+| 07 | Evolução e histórico | Não iniciada | 5B, 5C |
+| 08 | Perfil, metas, conquistas e autenticação | Não iniciada | 5A, 5B |
+| 09 | Validação final e preparação para produção | **Bloqueada** | 05–08 + autorização explícita |
+| 10 | Publicação e operação | **Bloqueada** | 09 + autorização explícita |
 
 Legenda: **Concluída** = entregue e validada no escopo da fase; **Não iniciada** = sem implementação; **Bloqueada** = depende de autorização do responsável.
+
+**Checkpoint 06/12/2026:** fases **00–04B concluídas**; a Fase **5A é a próxima etapa** e ainda não foi iniciada.
 
 ## 2. Detalhe das fases
 
@@ -57,61 +59,72 @@ Legenda: **Concluída** = entregue e validada no escopo da fase; **Não iniciada
 - Modais: detalhe do exercício, registro individual e referência muscular.
 - Estados vazios honestos para Evolução, Perfil e Execução; controles futuros visíveis e desabilitados.
 - Correções aprovadas: calendário mobile (7 colunas sem sobreposição) e respiro da Biblioteca (12 px).
-- **Pendência:** os fluxos de escrita existentes (`POST`/`PATCH`/`DELETE`) ainda precisam de validação funcional completa; a modelagem do banco para novas funcionalidades não foi iniciada.
+- **Pendência:** os fluxos de escrita existentes (`POST`/`PATCH`/`DELETE`) ainda precisam de validação funcional completa; a expansão do banco foi aplicada na Fase 4B, mas a adaptação dos serviços/rotas e as migrations de transição/contração permanecem pendentes.
 - Critério de saída: telas existentes fiéis à V46 com dados reais; ausência de regressões visuais conhecidas; pendências funcionais registradas.
 
-### Fase 04 — Modelagem MySQL (não iniciada — próxima etapa)
+### Fase 04 — Modelagem MySQL (4A/4B concluídas)
 
-**Objetivo:** projetar a evolução do banco para suportar as funcionalidades da V46 ainda ausentes, preservando os dados e o schema atuais.
+**Objetivo:** evoluir o banco para suportar as funcionalidades da V46 ainda ausentes, preservando os dados e o schema atuais.
 
-**Estado:** não iniciada. O banco atual possui apenas `users`, `workouts` e `workout_entries`; não há modelagem para rotinas, séries individuais, favoritos, perfil, metas, conquistas ou sessão/tempos.
+**Estado:** a **Fase 4A** entregou a modelagem definitiva, as migrations em três fases, o runner Node e a documentação revisada. A **Fase 4B** foi concluída em 06/12/2026: backup pré-expansão verificado, `expansion/0001` e `0002` aplicadas, 11 tabelas validadas e app atual testada por GET/HTMX. O checkpoint de encerramento gerou backup pós-expansão verificado. Transição, contração e baseline **não** foram executados; os dados legados foram preservados. A validação funcional dos fluxos de escrita e a revisão final da investigação de horário (aparente divergência MySQL × host) permanecem pendentes.
 
-**Escopo proposto (a detalhar e aprovar):**
-- Revisar o modelo atual e a limitação de um único registro por exercício/dia (`reps` textual).
-- Definir se haverá normalização para séries individuais (ex.: `workout_sets`) e como migrar `3x12`.
-- Propor entidades/relacionamentos para rotinas, favoritos, perfil, metas, conquistas e sessão.
-- Definir chaves, unicidades, FKs, checks, índices, timestamps UTC e políticas de exclusão.
-- Prever `user_id` em todas as entidades que precisarão de isolamento futuro.
+**Entregue na 4A:**
+- Modelo com sessões múltiplas por dia, entradas por ocorrência (`position`) e séries individuais (`workout_sets`).
+- Rotinas (`routines`, `routine_entries`, `routine_sets`), favoritos, preferências 1:1 e metas calculáveis.
+- Seis migrations: `expansion/0001`, `expansion/0002`, `transition/1001`, `transition/1002`, `transition/1003`, `contraction/2001`.
+- `active_user_id` como coluna VIRTUAL, preservando a unicidade da sessão ativa e a compatibilidade com a FK em cascata.
+- Backfill de posições que preserva valores válidos, preenche apenas NULL e detecta dados inválidos antes das constraints.
+- Runner `scripts/migrations.js` (`list`, `selftest`, `status`, `up`, `baseline`) com SHA-256, `GET_LOCK`, verificação de MySQL/schema/timezone, detecção de aplicação parcial e confirmações para transição/contração.
+- `db/init/01-schema.sql` como schema definitivo de instalação limpa; `db/init/02-seed.sql` com preferências e aviso de dados pessoais.
+- `db/migrations/README.md` e `references/DATABASE.md` (modelo, regras, riscos, execução e sequência oficial).
+- Validação estática: `node --check`, `db:migrate:list` e `db:migrate:selftest`, sem conexão com o banco.
 
-**Entregáveis:**
-1. Diagrama/descrição do modelo proposto (tabelas, colunas, relações).
-2. Justificativa, impacto nas funcionalidades e compatibilidade com dados existentes.
-3. Estratégia de migração e rollback (AGENTS §11).
-4. Lista de decisões pendentes para aprovação.
+**Concluído na 4B (06/12/2026):**
+- Backup pré-expansão verificado e aplicação **somente** de `expansion/0001` e `expansion/0002`.
+- Validação de 11 tabelas, colunas, índices, CHECKs, FKs, `active_user_id` VIRTUAL e índice da sessão ativa.
+- Preservação de `UNIQUE (user_id, workout_date)`, `UNIQUE (workout_id, exercise_id)`, `reps`, `weight_kg` e `done`; contagens legadas mantidas.
+- App atual validada por GET/HTMX (`/health`, `/`, `/library`, `/day`, busca, filtros e detalhe), sem escrita.
+- Checkpoint de encerramento com backup pós-expansão verificado em `/home/carlos/backups/prumo/treino-post-expansion-20261206T181151Z.sql` (SHA-256 `ef3a70d7a01f05513b432f67aa2ea6f6ba127dac1459471e06b250f8a09b674d`); o dump pré-expansão foi preservado.
 
-**Regras:** não alterar schema nem executar migrations sem aprovação explícita. Nesta fase, a entrega é uma proposta técnica, não uma implementação.
+**Pendente na 5A:**
+- Adaptar `workoutStore.js` e rotas ao novo modelo antes de executar `transition/1001`–`1003`.
+- Manter transição, contração e baseline bloqueados até autorização específica.
 
-**Critério de saída:** modelo aprovado pelo responsável, com migração/rollback definidos e nenhuma alteração aplicada sem autorização.
+**Regras:** a expansão 4B foi executada com autorização; `transition`, `contraction` e `baseline` continuam proibidos sem backup, revisão e autorização explícita.
 
-### Fase 05 — Persistência e validação dos fluxos de escrita (não iniciada)
+**Critério de saída (4A):** arquivos de modelagem/migrations/runner/documentação revisados e validação estática aprovada, com o banco intocado.
+**Critério de saída (4B):** backups pré e pós-expansão verificados, apenas `0001`/`0002` aplicadas, schema e app existente validados, sem transição/contração.
 
-**Objetivo:** implementar/ajustar a persistência das novas entidades e validar de ponta a ponta os fluxos de escrita existentes e novos.
+### Fase 05 — Implementação e transição (não iniciada)
 
-- Exercitar `POST`/`PATCH`/`DELETE` com MySQL real: criação, atualização, remoção, idempotência, erros 400/404/500, transações e concorrência.
-- Garantir consistência dos swaps HTMX/OOB e dos estados de carregamento/erro.
-- Cobrir validações de data, IDs, reps e carga; confirmar persistência após recarregar.
-- Implementar repositórios/serviços para as entidades aprovadas na Fase 04.
-- Critério de saída: fluxos de escrita validados, sem regressões e com evidências de teste.
+**Objetivo:** adaptar a aplicação ao modelo novo e executar a transição em janela coordenada, sem antecipar a contração.
 
-### Fase 06 — Execução de treino (não iniciada)
+**5A — Serviços/rotas e transição coordenada**
+- Adaptar `workoutStore.js` e rotas para sessões por `id`, múltiplas sessões por dia, entradas por `id`/`position` e séries em `workout_sets`.
+- Validar 400/404/409/422/500, concorrência, transações e timezone em ambiente de teste.
+- Parar escritores antigos, aplicar `transition/1001`–`1003` com `--confirm-transition` e validar o schema.
+- Critério de saída: aplicação nova e schema de transição consistentes, sem escritores antigos.
 
-**Objetivo:** transformar a tela de Execução em um fluxo funcional.
+**5B — Execução de treino e séries individuais**
+- Implementar séries, carga, repetições, conclusão, cronômetros, pausa/retomada e finalização.
+- Exercitar os fluxos de escrita com MySQL real e confirmar persistência/retomada.
+- Critério de saída: execução completa funcional, com evidências de teste.
 
-- Séries individuais, carga, repetições e marcação de concluído.
-- Cronômetro geral, cronômetro de descanso, pausa/retomada e progresso.
-- Finalização da sessão e reflexo nos indicadores.
-- Critério de saída: execução completa com persistência e retomada consistente.
+**5C — Contração**
+- Após a 5B validada, backup verificado e autorização, executar `contraction/2001` com `--confirm-contraction`.
+- Confirmar que `reps`/`weight_kg`/`done` e seus CHECKs foram removidos e que a aplicação não os usa.
+- Critério de saída: schema definitivo estável, com o código novo validado.
 
-### Fase 07 — Rotinas e recorrência (não iniciada)
+### Fase 06 — Rotinas e favoritos (não iniciada)
 
-**Objetivo:** permitir criar, salvar, aplicar e repetir rotinas.
+**Objetivo:** habilitar os recursos já modelados que não dependem de nova contração.
 
 - CRUD de rotinas e associação de exercícios.
-- “Minhas rotinas”, “Salvar rotina” e “Repetir treino” habilitados.
+- “Minhas rotinas”, “Salvar rotina”, “Repetir treino” e favoritos habilitados.
 - Aplicação de rotina a um dia e contagem de rotinas.
-- Critério de saída: rotinas persistidas e reutilizáveis sem duplicar dados.
+- Critério de saída: rotinas/favoritos persistidos e reutilizáveis sem duplicar dados.
 
-### Fase 08 — Evolução e histórico (não iniciada)
+### Fase 07 — Evolução e histórico (não iniciada)
 
 **Objetivo:** substituir o estado vazio por indicadores reais.
 
@@ -119,7 +132,7 @@ Legenda: **Concluída** = entregue e validada no escopo da fase; **Não iniciada
 - Gráficos, filtros de período e calendário de frequência.
 - Critério de saída: indicadores derivados exclusivamente de dados reais, com filtros funcionais.
 
-### Fase 09 — Perfil, metas, conquistas e autenticação (não iniciada)
+### Fase 08 — Perfil, metas, conquistas e autenticação (não iniciada)
 
 **Objetivo:** individualizar a experiência e habilitar o gerenciamento de usuário.
 
@@ -127,14 +140,21 @@ Legenda: **Concluída** = entregue e validada no escopo da fase; **Não iniciada
 - Login, sessão, permissões e isolamento por usuário (substituir o usuário `default`).
 - Critério de saída: cada usuário acessa apenas seus dados; perfil/metas/conquistas persistidos.
 
-### Fase 10 — Validação final e preparação para produção (bloqueada)
+### Fase 09 — Validação final e preparação para produção (bloqueada)
 
 **Objetivo:** consolidar qualidade e preparar a publicação.
 
 - Validação visual (mobile/tablet/desktop, claro/escuro), usabilidade e acessibilidade.
 - Testes funcionais e de regressão, integração HTMX/API/MySQL e performance.
 - Revisão da infraestrutura e atualização da imagem Docker.
-- **Bloqueada** até autorização explícita do responsável; nenhum deploy/publicação deve ocorrer antes.
+- **Bloqueada** até autorização explícita do responsável.
+
+### Fase 10 — Publicação e operação (bloqueada)
+
+**Objetivo:** publicar somente depois da validação final e de autorização específica.
+
+- Implantação, monitoramento e procedimento de recuperação.
+- **Bloqueada**; nenhum deploy/publicação deve ocorrer antes da Fase 09 e de autorização explícita.
 
 ## 3. Dependências entre funcionalidades
 
@@ -142,21 +162,22 @@ Legenda: **Concluída** = entregue e validada no escopo da fase; **Não iniciada
 | --- | --- | --- |
 | Calendário, treino do dia e registro básico (já existentes) | Schema atual `users`/`workouts`/`workout_entries`; API para nome/grupo | 03 |
 | Busca, filtros e referência muscular | API Go; cache em memória | 03 |
-| Adicionar/editar/remover registros | Fluxos de escrita validados; MySQL | 05 |
+| Adicionar/editar/remover registros | Serviços/rotas adaptados; MySQL | 5A |
 | Tema claro/escuro/sistema | `localStorage` apenas para preferência | 01/02 |
-| Séries individuais | Modelo de dados + fluxos de escrita | 04, 05 |
-| Execução (cronômetros, descanso, finalização) | Séries individuais + persistência + UI | 04, 05, 06 |
-| Rotinas / repetir / salvar | Modelo + persistência; reutiliza execução | 04, 05, 07 |
-| Favoritos | Modelo + persistência | 04, 05 |
+| Séries individuais | Modelo (4A) + expansão aplicada (4B) + serviços/rotas (5A) + execução (5B) | 04B, 5A, 5B |
+| Execução (cronômetros, descanso, finalização) | Séries + persistência + UI | 5A, 5B |
+| Rotinas / repetir / salvar | Modelo (4A) + expansão (4B) + execução (5B) | 04B, 5A, 5B, 06 |
+| Favoritos | Modelo (4A) + expansão (4B) + serviços (5A) | 04B, 5A, 06 |
 | Filtro por equipamento | Contrato da API Go (hoje não expõe equipamento) | Bloqueado pela API |
-| Evolução / histórico / gráficos | Modelo + persistência + histórico real gerado por treino/execução | 04, 05, 06, 08 |
-| Perfil / metas / conquistas | Modelo + persistência + usuário | 04, 05, 09 |
-| Autenticação / isolamento por usuário | Modelo com `user_id` + backend/sessão | 04, 09 |
-| Preparação para produção | Todas as fases + autorização | 10 |
+| Evolução / histórico / gráficos | Modelo + histórico real gerado por treino/execução | 5B, 5C, 07 |
+| Perfil / metas / conquistas | Modelo (4A) + expansão (4B) + serviços (5A) + usuário | 5A, 5B, 08 |
+| Autenticação / isolamento por usuário | Modelo com `user_id` + backend/sessão | 4B, 08 |
+| Preparação para produção | Todas as fases + autorização | 09 |
+| Publicação e operação | Fase 09 concluída + autorização | 10 |
 
 ## 4. Gates de aprovação
 
-1. **Fase 4:** apresentar proposta de modelagem (estrutura, impacto, migração e rollback) e aguardar aprovação antes de alterar schema ou executar migrations.
+1. **Fases 4A/4B:** modelagem revisada, expansão `0001`–`0002` aplicada com backup verificado e validação estrutural. **Fases 5A/5C:** qualquer `transition`, `contraction` ou `baseline` exige backup verificado, revisão e autorização explícita. `transition` e `contraction` exigem também `--confirm-transition`/`--confirm-contraction`.
 2. **Dependências:** qualquer nova dependência exige autorização (AGENTS §16).
 3. **Infraestrutura:** Docker/compose/containers/imagens/volumes permanecem intocados até a Fase 10 e autorização específica.
 4. **Versionamento:** nenhum commit, merge, rebase, push ou deploy sem autorização; a branch de trabalho é `redesign/prumo-v46`.
@@ -165,5 +186,6 @@ Legenda: **Concluída** = entregue e validada no escopo da fase; **Não iniciada
 ## 5. Observações de escopo
 
 - A numeração 00–10 é o plano operacional adotado neste projeto. O `AGENTS.md` mantém as regras permanentes e a sequência macro de migração; em caso de conflito, prevalece a autorização explícita do responsável.
-- As fases 1–3 foram concluídas no escopo visual/estrutural; a validação funcional completa dos fluxos de escrita e a modelagem do banco para novas funcionalidades permanecem pendentes.
+- As fases 00–03 foram concluídas no escopo visual/estrutural; a validação funcional completa dos fluxos de escrita permanece pendente. A Fase 4A preparou a modelagem, as migrations e o runner; a Fase 4B aplicou somente a expansão, validou o schema e o app atual e encerrou com backup pós-expansão, sem transição ou contração.
+- A sequência oficial da migração é: 4A (preparação) → 4B (expansão aplicada) → 5A (serviços/rotas + transição) → 5B (execução/séries) → 5C (contração) → 6 (rotinas/favoritos), seguida pelas demais fases.
 - Nenhuma fase futura deve ser iniciada por conveniência técnica sem aprovação.

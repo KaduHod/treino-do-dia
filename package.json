@@ -11,7 +11,15 @@
     "mock": "node --env-file=.env mock-api/server.js",
     "dev:mock": "node --watch mock-api/server.js",
     "dev:all": "node --env-file=.env scripts/dev-all.js",
-    "db:import": "node --env-file=.env scripts/import-workouts.js"
+    "db:import": "node --env-file=.env scripts/import-workouts.js",
+    "db:migrate:list": "node scripts/migrations.js list",
+    "db:migrate:selftest": "node scripts/migrations.js selftest",
+    "db:migrate:status": "node --env-file=.env scripts/migrations.js status",
+    "db:migrate:dry-run": "node --env-file=.env scripts/migrations.js up --dry-run",
+    "db:migrate": "node --env-file=.env scripts/migrations.js up",
+    "db:migrate:transition": "node --env-file=.env scripts/migrations.js up --phase=transition",
+    "db:migrate:contraction": "node --env-file=.env scripts/migrations.js up --phase=contraction",
+    "db:migrate:baseline": "node --env-file=.env scripts/migrations.js baseline"
   },
   "keywords": [
     "workout",

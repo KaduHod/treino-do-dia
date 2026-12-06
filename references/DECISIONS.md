@@ -3,7 +3,7 @@
 > Registro compacto das decisões técnicas e visuais aprovadas. As regras permanentes estão em
 > `references/AGENTS.md`; o plano, em `references/ROADMAP.md`; o estado, em `references/HANDOFF.md`.
 >
-> Atualizado em: 06/12/2026 · Status geral: vigente para o redesign V46
+> Atualizado em: 06/12/2026 · Checkpoint pós-Fase 4B · Status geral: vigente para o redesign V46
 
 ## Índice
 
@@ -23,6 +23,15 @@
 | D12 | Gates de aprovação para schema, dependências, infraestrutura e Git | Aprovada |
 | D13 | Estados vazios honestos, sem simulação de funcionalidades | Aprovada |
 | D14 | Validação visual com o app rodando e medições reais | Aprovada |
+| D15 | Séries individuais em `workout_sets` | Aprovada (Fase 4A) |
+| D16 | Múltiplas sessões de treino por dia | Aprovada (Fase 4A) |
+| D17 | Entrada por ocorrência de exercício (`id`/`position`) | Aprovada (Fase 4A) |
+| D18 | Rotinas com estrutura própria e vínculo não destrutivo | Aprovada (Fase 4A) |
+| D19 | Favoritos, preferências 1:1 e metas calculáveis por usuário | Aprovada (Fase 4A) |
+| D20 | Timestamps em UTC e `workout_date` como dia local | Aprovada (Fase 4A) |
+| D21 | Migrations em três fases, sem execução automática | Aprovada (Fase 4A; expansão aplicada na 4B) |
+| D22 | Sequência oficial 4A/4B/5A/5B/5C/6 | Aprovada (4A/4B concluídas) |
+| D23 | Seed pessoal não distribuível | Aprovada |
 
 ## D01 — Portabilidade direta dos componentes da V46
 
@@ -110,7 +119,7 @@
 
 **Decisão:** todos os registros pertencem a `DEFAULT_USER_ID` (padrão `1`, criado pelo seed padrão). Não presumir autenticação, sessões ou permissões. O modelo futuro deve prever `user_id` e isolamento por usuário.
 
-**Consequências:** o app funciona em modo single-user. A autenticação e a migração para múltiplos usuários ficam para a Fase 9 (ou antes, se a Fase 4 exigir).
+**Consequências:** o app funciona em modo single-user. A autenticação e a migração para múltiplos usuários ficam para a Fase 8 (ou antes, se a migração exigir).
 
 ## D12 — Gates de aprovação para schema, dependências, infraestrutura e Git
 
@@ -136,18 +145,94 @@
 
 **Consequências:** evidências objetivas para as correções aprovadas; testes limitados às larguras/ambiente disponíveis devem ser declarados como tal.
 
-## Decisões pendentes (Fase 4 — Modelagem MySQL)
+## D15 — Séries individuais em `workout_sets`
 
-Estas decisões **não foram tomadas** e devem ser apresentadas ao responsável antes de qualquer alteração de schema:
+**Contexto:** o modelo antigo guardava um único registro por exercício/dia (`reps` textual, `weight_kg`, `done`), insuficiente para séries com cargas/repetições diferentes.
 
-| Tema | Pergunta |
+**Decisão:** criar `workout_sets` (1:N de `workout_entries`) com `set_number`, valores planejados (`planned_reps_min/max`, `planned_weight_kg`), realizados (`actual_reps`, `actual_weight_kg`), `completed`/`completed_at` e `notes`. A unicidade é `(workout_entry_id, set_number)`. Os agregados antigos permanecem apenas durante a expansão e são removidos na contração.
+
+**Consequências:** uma linha por série, progresso e volume calculáveis. Não há conversão automática de `3x12` em séries; a contração descarta os agregados legados (ver pendência de migração de dados).
+
+## D16 — Múltiplas sessões de treino por dia
+
+**Contexto:** a unicidade `(user_id, workout_date)` impedia mais de um treino no mesmo dia.
+
+**Decisão:** permitir N sessões por usuário/dia, com `sequence_in_day` e `UNIQUE (user_id, workout_date, sequence_in_day)`. A sessão ativa única é garantida por `active_user_id`, coluna gerada **VIRTUAL** (`CASE WHEN status='in_progress' THEN user_id END`) com `UNIQUE`; os demais estados geram `NULL` e o MySQL 8.4 aceita múltiplos `NULL` no índice. VIRTUAL evita a restrição do MySQL 8.4 sobre ações referenciais em cascata em colunas-base de colunas STORED (`workouts.user_id` tem `ON DELETE CASCADE`).
+
+**Consequências:** consultas antigas que assumem uma sessão por data ficam ambíguas após a transição 1003. O backend deve tratar 1062 como conflito de sessão ativa.
+
+## D17 — Entrada por ocorrência de exercício (`id`/`position`)
+
+**Contexto:** `UNIQUE (workout_id, exercise_id)` impedia repetir o mesmo exercício na sessão e não havia ordenação explícita.
+
+**Decisão:** `workout_entries` passa a identificar a ocorrência por `id`, com `position` para ordenação e `UNIQUE (workout_id, position)` após a transição 1001. `exercise_id` pode repetir; `exercise_name` continua como snapshot histórico. Na expansão, `position` é anulável para não quebrar o código atual. O backfill preserva posições válidas, preenche apenas NULL e aborta em dados inválidos; o `NOT NULL` e a remoção da unicidade por exercício ocorrem em 1003, sem escritores antigos.
+
+**Consequências:** exercícios repetidos e reordenação tornam-se possíveis; a posição exige controle transacional no backend.
+
+## D18 — Rotinas com estrutura própria e vínculo não destrutivo
+
+**Contexto:** rotinas reutilizáveis não existiam; era preciso evitá-las como cópia do histórico.
+
+**Decisão:** `routines` (por usuário, com `is_archived`), `routine_entries` (posição e snapshot do nome) e `routine_sets` (séries planejadas). `workouts.routine_id` é opcional e usa `ON DELETE SET NULL`: excluir a rotina não apaga o histórico de treinos.
+
+**Consequências:** aplicar rotina copia a estrutura para a sessão; o histórico permanece íntegro. A exclusão de rotina remove apenas suas entradas/séries.
+
+## D19 — Favoritos, preferências 1:1 e metas calculáveis por usuário
+
+**Contexto:** favoritos, preferências e metas precisam de persistência por usuário, sem antecipar autenticação.
+
+**Decisão:** `favorites` com PK `(user_id, exercise_id)`; `user_preferences` 1:1 com PK `user_id` (tema, unidade, descanso, semana, locale, timezone); `user_goals` com tipos calculáveis (`strength`, `frequency`, `volume`, `consistency`), direção, alvo, datas e status. Progresso de metas não é persistido. O seed garante preferências para o usuário `1` (D11).
+
+**Consequências:** dados isoláveis por `user_id` quando houver login. Metas de composição corporal e conquistas persistidas ficam para fases futuras.
+
+## D20 — Timestamps em UTC e `workout_date` como dia local
+
+**Contexto:** o dia do treino é local, mas timestamps de sessão/cronômetro precisam ser comparáveis.
+
+**Decisão:** usar `DATETIME(3)` em UTC para `created_at`, `updated_at`, `started_at`, `finished_at`, `paused_at`, `completed_at` etc.; `workout_date` é `DATE` representando o dia local escolhido. Preferências guardam `timezone` IANA.
+
+**Consequências:** cálculos de duração usam UTC; associação de sessão ao dia usa `workout_date`/timezone. Comparações ingênuas podem errar o dia.
+
+## D21 — Migrations em três fases, sem execução automática
+
+**Contexto:** o banco existente tem dados e o código da Fase 3 depende do schema antigo.
+
+**Decisão:** `expansion/` (aditiva), `transition/` (backfill e troca de identidades) e `contraction/` (remoção do legado). Seis arquivos: `0001`, `0002`, `1001`, `1002`, `1003` e `2001`. O runner executa uma fase por invocação, valida prefixos únicos e checksums SHA-256, exige fases anteriores em `schema_migrations`, usa `GET_LOCK`, verifica MySQL 8.4+/schema/timezone UTC, detecta aplicação parcial e só registra sucesso após o arquivo inteiro. `transition`/`contraction` exigem confirmação adicional; `baseline` valida o contrato estrutural do schema definitivo antes de registrar. Nenhuma migration foi executada na Fase 4A; em 06/12/2026 a Fase 4B aplicou somente `expansion/0001` e `0002` após backup verificado, sem executar transição ou contração.
+
+**Consequências:** o código antigo continua funcionando durante a expansão. A transição 1003 e a contração 2001 exigem a Fase 5A/5B validada, escritores parados, backup e autorização. DDL parcial não tem rollback automático e o runner não reaplica automaticamente.
+
+## D22 — Sequência oficial das fases de migração
+
+**Contexto:** a divisão anterior 4A/4B/4C/5 não separava a aplicação da expansão da adaptação dos serviços e da execução funcional.
+
+**Decisão:** adotar a sequência 4A (preparação/revisão), 4B (backup + expansão e validação estrutural), 5A (serviços/rotas + transição coordenada), 5B (execução e séries individuais), 5C (contração) e 6 (rotinas e favoritos), seguida pelas demais fases do roadmap.
+
+**Consequências:** a Fase 4B não implementa funcionalidades futuras; a transição não roda junto com a expansão; a contração só ocorre após validação funcional. Cada etapa exige autorização e evidências próprias.
+
+**Status em 06/12/2026:** fases 00–04B concluídas; `expansion/0001` e `0002` aplicadas e validadas. O checkpoint de encerramento preservou o backup pré-expansão e gerou backup pós-expansão verificado. A Fase 5A é a próxima etapa, ainda não iniciada.
+
+## D23 — Seed pessoal não distribuível
+
+**Contexto:** `db/init/02-seed.sql` contém nome e identificador pessoais do banco atual.
+
+**Decisão:** preservar o usuário existente em bancos em uso e não alterar dados por migration. Antes de distribuição/publicação pública, substituir o seed por um usuário genérico.
+
+**Consequências:** o repositório continua funcional para uso pessoal, mas não é distribuível como está. O `ON DUPLICATE KEY UPDATE id=id` evita sobrescrever o usuário atual.
+
+## Pendências remanescentes (Fases 5A/5B/5C)
+
+| Tema | Pendência |
 | --- | --- |
-| Séries | Manter um registro por exercício/dia (`workout_entries`) ou normalizar para uma tabela de séries (`workout_sets`)? Como migrar `reps` textuais como `3x12`? |
-| Entidades | Quais tabelas exatas para rotinas, favoritos, perfil, metas, conquistas e sessão/tempos? Quais cardinalidades e históricos? |
-| Usuários | A autenticação entra na Fase 9 ou precisa ser antecipada para isolar dados por usuário já na Fase 4? |
-| Equipamento | Onde armazenar metadados de equipamento, já que a API Go não os expõe? |
-| Mídia | Como tratar demonstrações/mídias de exercícios: URLs da API, assets locais ou ausência explícita? |
-| Migração | Estratégia de migração e rollback para dados existentes; período de convivência entre modelo antigo e novo. |
+| Expansão | `0001`/`0002` aplicadas e validadas na 4B; nenhuma migration de transição/contração executada |
+| Backups | Manter `treino-20261206T174756Z.sql` (pré) e `treino-post-expansion-20261206T181151Z.sql` (pós); nunca restaurar sem autorização |
+| Horário | Aparente divergência MySQL × host explicada pela conversão de `DATETIME` no `mysql2`; confirmar clientes externos na 5A |
+| Escrita | Validação funcional E2E de `POST`/`PATCH`/`DELETE`, erros e concorrência ainda pendente |
+| Dados legados | `reps`, `weight_kg` e `done` não são convertidos em séries; decidir exportação/descarte antes da contração |
+| Autenticação | Login e isolamento multiusuário continuam previstos para a Fase 8; até lá, `DEFAULT_USER_ID=1` |
+| Equipamento | A API Go não expõe equipamento; metadados permanecem bloqueados |
+| Execução | Janela, novo backup, ordem e responsáveis pela transição/contração ainda precisam de autorização específica |
+| Mídia | Demonstrações de exercícios dependem do contrato da API |
+| Aceitação MySQL | Expansão e coluna VIRTUAL validadas; backfill, constraints de transição e contração ainda não executados |
 
 ## Relação com o AGENTS.md
 
