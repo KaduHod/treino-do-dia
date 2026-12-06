@@ -11,6 +11,7 @@ function enrichEntry(entry) {
     ...entry,
     name: exercise?.name || entry.exerciseName || `Exercício #${entry.exerciseId}`,
     groups: exercise?.groups ?? [],
+    primaryGroup: exercise?.primaryGroup || exercise?.groups?.[0] || '',
     repInfo,
     volume: Math.round(volumeOf(entry.reps, entry.weight) * 10) / 10,
   };

@@ -142,6 +142,91 @@ function normalizeMapping(raw) {
   };
 }
 
+/**
+ * A API não marca o papel "agonista": `role` descreve a fase (concêntrica,
+ * excêntrica...) e não a importância do músculo. A descrição do exercício,
+ * porém, informa "trabalha principalmente ...". Usamos o primeiro grupo citado
+ * (com pesos por especificidade) e, quando a frase não existe, caímos no role.
+ */
+const ROLE_PRIORITY = {
+  agonist: 5,
+  concentric: 4,
+  eccentric: 4,
+  isometric: 3,
+  synergist: 2,
+  stabilizer: 1,
+  antagonist: 0,
+};
+
+const DESCRIPTION_GROUP_PATTERNS = [
+  [/\bpeitora(l|is)\b/, 'Peitoral', 3],
+  [/\bpeito\b/, 'Peitoral', 2],
+  [/\bbiceps\b/, 'Bíceps', 3],
+  [/\bbraquial\b/, 'Bíceps', 3],
+  [/\bbracos?\b/, 'Bíceps', 1],
+  [/\btriceps\b/, 'Tríceps', 3],
+  [/\bdeltoides?\b/, 'Deltoide', 3],
+  [/\bombros?\b/, 'Deltoide', 2],
+  [/\btrapezios?\b|\bromboides?\b|\blatissimo\b|\bdorsal\b|\bcostas\b/, 'Costas', 3],
+  [/\bquadriceps\b/, 'Quadríceps', 3],
+  [/\bisquiotibiais\b|\bposteriores? d[ao]s? coxas?\b/, 'Isquiotibiais', 3],
+  [/\bgluteos?\b/, 'Glúteos', 3],
+  [/\bpanturrilhas?\b|\bgastrocnemio\b|\bsoleo\b/, 'Panturrilha', 3],
+  [/\bantebraco\b|\bbraquiorradial\b/, 'Antebraço', 2],
+  [/\breto do abdome\b|\bobliquos?\b|\btransverso\b/, 'Core', 3],
+  [/\beretores?\b|\babdome\b|\babdomen\b|\bcore\b/, 'Core', 2],
+  [/\bpernas?\b|\bcoxas?\b/, 'Quadríceps', 1],
+];
+
+function stripAccents(value) {
+  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function matchGroupInText(text) {
+  let best = '';
+  let bestScore = 0;
+  let bestIndex = Number.POSITIVE_INFINITY;
+  for (const [pattern, group, score] of DESCRIPTION_GROUP_PATTERNS) {
+    const match = text.match(pattern);
+    if (!match) continue;
+    if (score > bestScore || (score === bestScore && match.index < bestIndex)) {
+      best = group;
+      bestScore = score;
+      bestIndex = match.index;
+    }
+  }
+  return best;
+}
+
+function primaryGroupFromDescription(description) {
+  const text = stripAccents(description);
+  if (!text) return '';
+  const phrase = text.match(/principalmente[^.]{0,240}/);
+  return phrase ? matchGroupInText(phrase[0]) : '';
+}
+
+export function primaryMuscleGroup(exercise) {
+  const fromDescription = primaryGroupFromDescription(exercise?.description);
+  if (fromDescription) return fromDescription;
+
+  const fromName = matchGroupInText(stripAccents(exercise?.name));
+  if (fromName) return fromName;
+
+  const mappings = Array.isArray(exercise?.mappings) ? exercise.mappings : [];
+  let best = '';
+  let bestScore = -1;
+  for (const mapping of mappings) {
+    const name = String(mapping?.muscle_group ?? '').trim();
+    if (!name) continue;
+    const score = ROLE_PRIORITY[String(mapping?.role ?? '').toLowerCase()] ?? 1;
+    if (score > bestScore) {
+      best = name;
+      bestScore = score;
+    }
+  }
+  return best || exercise?.groups?.[0] || '';
+}
+
 function normalizeExercise(raw) {
   const id = Number(raw?.id);
   if (!Number.isInteger(id) || id <= 0) return null;
@@ -159,6 +244,7 @@ function normalizeExercise(raw) {
   };
 
   exercise.groups = groupsOf(exercise);
+  exercise.primaryGroup = primaryMuscleGroup(exercise);
   return exercise;
 }
 
