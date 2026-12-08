@@ -1,7 +1,9 @@
 import * as exerciseApi from './exerciseApi.js';
 import * as workoutStore from './workoutStore.js';
+import { FEATURES, isFeatureEnabled } from '../lib/features.js';
 import { formatLongDate, todayISO } from '../lib/dates.js';
 import { parseReps, volumeOf } from '../lib/reps.js';
+import { buildMultiSessionDayView } from './sessionDashboard.js';
 
 function enrichEntry(entry) {
   const exercise = exerciseApi.getCachedExercise(entry.exerciseId);
@@ -37,12 +39,8 @@ function summarize(entries) {
   };
 }
 
-/**
- * Dados básicos de um dia: registros enriquecidos (nome/grupos vindos do cache
- * da API) e totais usados nos cards do dashboard.
- */
-export async function buildStatsView(date) {
-  const day = await workoutStore.getDay(date);
+async function legacyStatsView(date, store) {
+  const day = await store.getDay(date);
   const entries = (day?.entries ?? []).map(enrichEntry);
 
   return {
@@ -57,12 +55,7 @@ export async function buildStatsView(date) {
   };
 }
 
-/**
- * View completa do dashboard: dados do dia + catálogo filtrado/buscado na API.
- * Se a API estiver fora do ar, o dia continua funcionando e o catálogo mostra
- * um aviso com opção de tentar novamente.
- */
-export async function buildDayView({ date, search = '', group = '' }) {
+async function legacyDayView({ date, search = '', group = '' }, store) {
   let catalog = { exercises: [], groups: [], search: String(search ?? '').trim(), group: String(group ?? '').trim() };
   let catalogError = null;
 
@@ -72,7 +65,7 @@ export async function buildDayView({ date, search = '', group = '' }) {
     catalogError = error.message;
   }
 
-  const statsView = await buildStatsView(date);
+  const statsView = await legacyStatsView(date, store);
 
   return {
     ...statsView,
@@ -81,4 +74,44 @@ export async function buildDayView({ date, search = '', group = '' }) {
     filters: { search: catalog.search, group: catalog.group },
     catalogError,
   };
+}
+
+/**
+ * Fábrica de leitura do dashboard com caminho legado e multi-sessão isolados.
+ *
+ * - flag desligado: usa `workoutStore.getDay` como sempre (app legado intacto);
+ * - flag ligado: usa apenas `sessionService` (via `sessionDashboard`), sem
+ *   nenhuma leitura que dependa de "um treino por data".
+ *
+ * `features`, `legacyStore` e `multi` são injetáveis apenas para testes; a
+ * aplicação usa o objeto congelado `FEATURES` e os singletons.
+ */
+export function createDashboard({
+  features = FEATURES,
+  legacyStore = workoutStore,
+  multi = buildMultiSessionDayView,
+} = {}) {
+  const multiEnabled = () => isFeatureEnabled('multiSessionWorkouts', features);
+
+  async function buildStatsView(date, { workoutId = null } = {}) {
+    if (multiEnabled()) return multi({ date, workoutId });
+    return legacyStatsView(date, legacyStore);
+  }
+
+  async function buildDayView({ date, search = '', group = '', workoutId = null }) {
+    if (multiEnabled()) return multi({ date, search, group, workoutId });
+    return legacyDayView({ date, search, group }, legacyStore);
+  }
+
+  return { buildStatsView, buildDayView };
+}
+
+const defaultDashboard = createDashboard();
+
+export function buildStatsView(date, options = {}) {
+  return defaultDashboard.buildStatsView(date, options);
+}
+
+export function buildDayView(options) {
+  return defaultDashboard.buildDayView(options);
 }

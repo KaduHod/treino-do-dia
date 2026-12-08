@@ -1,4 +1,44 @@
-<% if (!view.entries.length) { %>
+<% if (view.multiSession) { %>
+  <% if (!view.selectedSession) { %>
+    <p class="muted">Adicione exercícios para montar o seu treino. O primeiro exercício cria o primeiro treino do dia.</p>
+  <% } else if (!view.entries.length) { %>
+    <div class="session-empty">
+      <p>Esta sessão ainda não tem exercícios.</p>
+      <a class="ghost" href="/library?date=<%= encodeURIComponent(view.date) %>" data-nav-link="library">Adicionar exercício</a>
+    </div>
+  <% } else { %>
+    <div class="home-ex-grid">
+      <% view.entries.forEach(function (entry) { const iconSource = (entry.groups || []).find(group => muscleIconGroup(group)) || ''; const primaryGroup = entry.primaryGroup || ''; const status = entry.statusLabel || '—'; %>
+        <div class="home-ex-wrap">
+          <button
+            type="button"
+            id="day-exercise-<%= entry.id %>"
+            class="home-ex"
+            hx-get="/exercises/<%= entry.exerciseId %>?date=<%= encodeURIComponent(view.date) %>&amp;workout=<%= view.selectedWorkoutId %>&amp;entry=<%= entry.id %>&amp;mode=register"
+            hx-target="#exercise-modal"
+            hx-swap="innerHTML"
+            aria-label="Ver <%= entry.name %>, <%= status %>"
+          >
+            <div class="home-ex-art"><%- include('muscle-icon',{group:iconSource}) %><span class="photo-status"><%= status %></span></div>
+            <div class="home-ex-copy"><small><%= primaryGroup || '—' %></small><h3><%= entry.name %></h3><span>Ver e registrar <span aria-hidden="true">›</span></span></div>
+          </button>
+          <button
+            type="button"
+            class="home-ex-remove"
+            hx-delete="/api/entries/<%= entry.id %>"
+            hx-swap="none"
+            hx-disabled-elt="this"
+            hx-confirm="Remover <%= entry.name %> desta sessão?"
+            title="Remover da sessão"
+            aria-label="Remover <%= entry.name %> da sessão"
+          >
+            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.75 1a1 1 0 0 0-.97.757L7.5 3H4a1 1 0 0 0 0 2h.3l.83 11.24A2 2 0 0 0 7.12 18h5.76a2 2 0 0 0 1.99-1.76L15.7 5h.3a1 1 0 1 0 0-2h-3.5l-.28-1.243A1 1 0 0 0 11.25 1h-2.5Zm1.55 2-.167-.75h-.166L9.8 3h.5ZM7.9 5h4.2l-.78 10.62a.5.5 0 0 1-.5.38H7.18a.5.5 0 0 1-.5-.38L7.9 5Z" clip-rule="evenodd" /></svg>
+          </button>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
+<% } else if (!view.entries.length) { %>
   <p class="muted">Adicione exercícios para montar o seu treino.</p>
 <% } else { %>
   <div class="home-ex-grid">

@@ -12,7 +12,7 @@
         hx-swap="outerHTML"
         hx-include="#filter-form"
         hx-indicator="#catalog-loading"
-        hx-vals='js:{date: document.getElementById("calendar-date")?.value || "", group: document.querySelector("[data-group-filter].chosen")?.dataset.groupFilter || ""}'
+        hx-vals='js:{date: document.getElementById("calendar-date")?.value || document.getElementById("training-page")?.dataset.date || document.getElementById("library-page")?.dataset.date || "", group: document.querySelector("[data-group-filter].is-active")?.dataset.groupFilter || "", workout: document.getElementById("selected-workout")?.value || document.getElementById("training-page")?.dataset.workoutId || document.getElementById("library-page")?.dataset.workoutId || ""}'
       >Tentar novamente</button>
       </div>
     </div>

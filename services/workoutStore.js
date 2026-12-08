@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { FEATURES, assertLegacyWritesAllowed } from '../lib/features.js';
 import { getPool, withTransaction } from './db.js';
 
 /**
@@ -7,6 +8,12 @@ import { getPool, withTransaction } from './db.js';
  * Estrutura: users -> workouts (um dia por usuário) -> workout_entries.
  * Enquanto o login não existe, todos os registros pertencem ao usuário
  * DEFAULT_USER_ID (seed "default", id 1).
+ *
+ * Escritores mutuamente exclusivos (revisão 5A.1): as funções de escrita
+ * (`addEntry`, `updateEntry`, `removeEntry`) recusam operar quando
+ * `FEATURES.multiSessionWorkouts` está ativo. A leitura (`getDay`) continua
+ * disponível para `services/dashboard.js` até a UI da 5A.2. `features` é
+ * injetável apenas para testes; a rota não o passa.
  *
  * O retorno mantém o formato que o dashboard e as views já consumiam:
  * {
@@ -109,7 +116,8 @@ export async function getDay(date) {
  * Adiciona um exercício ao dia. Se ele já existir, atualiza o nome (quando
  * informado) e o updatedAt — mesmo comportamento do armazenamento anterior.
  */
-export function addEntry(date, { exerciseId, exerciseName = '', reps = '3x12', weight = 0, done = true }) {
+export function addEntry(date, { exerciseId, exerciseName = '', reps = '3x12', weight = 0, done = true }, { features = FEATURES } = {}) {
+  assertLegacyWritesAllowed(features);
   return withTransaction(async (connection) => {
     // Cria o dia se ainda não existir e recupera o id (inclusive no upsert).
     const [workoutResult] = await connection.execute(
@@ -162,7 +170,8 @@ export function addEntry(date, { exerciseId, exerciseName = '', reps = '3x12', w
  * Atualiza reps/carga/feito de um registro do dia.
  * Lança erro com code ENTRY_NOT_FOUND quando o exercício não está no dia.
  */
-export function updateEntry(date, exerciseId, changes) {
+export function updateEntry(date, exerciseId, changes, { features = FEATURES } = {}) {
+  assertLegacyWritesAllowed(features);
   return withTransaction(async (connection) => {
     const [rows] = await connection.execute(
       `SELECT ${ENTRY_COLUMNS}
@@ -206,7 +215,8 @@ export function updateEntry(date, exerciseId, changes) {
  * Remove um exercício do dia. Se o dia ficar sem exercícios, a linha em
  * workouts também é removida (equivalente ao antigo "delete database[date]").
  */
-export function removeEntry(date, exerciseId) {
+export function removeEntry(date, exerciseId, { features = FEATURES } = {}) {
+  assertLegacyWritesAllowed(features);
   return withTransaction(async (connection) => {
     const [rows] = await connection.execute(
       `SELECT ${ENTRY_COLUMNS}

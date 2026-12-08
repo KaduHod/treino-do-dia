@@ -31,7 +31,13 @@ function renderPage(req, res, page, locals = {}) {
 
 async function buildWorkoutView(query) {
   const date = normalizeDate(query.date);
-  return buildDayView({ date, ...catalogFilters(query) });
+  return buildDayView({
+    date,
+    ...catalogFilters(query),
+    // Identificador explícito da sessão na REQUISIÇÃO (não é persistência:
+    // a preferência fica no localStorage do cliente). Inválido → fallback.
+    workoutId: typeof query.workout === 'string' ? query.workout : null,
+  });
 }
 
 function catalogFilters(query) {

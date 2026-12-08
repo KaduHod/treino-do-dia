@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { config } from '../config.js';
+import { FEATURES, assertLegacyWritesAllowed } from '../lib/features.js';
 import { closePool, getPool } from '../services/db.js';
 
 /**
@@ -64,7 +65,11 @@ async function readJson(file) {
   }
 }
 
-async function importWorkouts(file, database) {
+async function importWorkouts(file, database, { features = FEATURES } = {}) {
+  // Escritor legado por data/exercise_id: bloqueado quando o modelo
+  // multi-sessão está ativo (revisão 5A.1). Falha antes de abrir conexão.
+  assertLegacyWritesAllowed(features);
+
   const userId = config.database.defaultUserId;
   const days = Object.entries(database)
     .filter(([date, day]) => ISO_DATE_PATTERN.test(date) && day && typeof day === 'object')

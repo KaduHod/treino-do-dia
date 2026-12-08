@@ -1,6 +1,45 @@
-<section id="library-page" class="library-view" aria-labelledby="library-title">
+<section
+  id="library-page"
+  class="library-view"
+  aria-labelledby="library-title"
+  data-date="<%= view.date %>"
+  data-workout-id="<%= view.selectedWorkoutId || '' %>"
+  data-user-id="<%= view.userId || '' %>"
+  data-multi-session="<%= view.multiSession ? 'true' : 'false' %>"
+  data-session-ids="<%= (view.sessions || []).map(function (session) { return session.id; }).join(',') %>"
+>
   <input id="calendar-date" type="hidden" value="<%= view.date %>" />
+  <input id="selected-workout" type="hidden" value="<%= view.selectedWorkoutId || '' %>" />
+  <form id="library-refresh" class="session-refresh-form" hidden hx-get="/library" hx-target="#app-content" hx-swap="innerHTML" hx-sync="#app-content:replace" hx-trigger="submit" hx-push-url="false">
+    <input type="hidden" name="date" value="<%= view.date %>" />
+    <input type="hidden" name="workout" value="<%= view.selectedWorkoutId || '' %>" />
+    <input type="hidden" name="search" value="<%= view.filters.search %>" />
+    <input type="hidden" name="group" value="<%= view.filters.group %>" />
+  </form>
   <div class="top"><div><div class="eyebrow">Movimento / Catálogo</div><h1 id="library-title">Biblioteca.</h1></div><span class="badge"><%= view.exercises.length %> exercícios</span></div>
   <section class="library-banner"><div><div class="eyebrow">PRUMO / EXERCISE INDEX</div><h2>Explore seu<br />próximo movimento.</h2><p>Encontre exercícios por grupo muscular.</p></div></section>
   <%- include('../partials/catalog', { view, onLibrary: true }) %>
+  <% if (view.multiSession && (view.sessions || []).length) { %>
+  <script>
+    (function () {
+      try {
+        var root = document.getElementById('library-page');
+        if (!root) return;
+        var ids = (root.dataset.sessionIds || '').split(',').filter(Boolean);
+        var key = 'prumo:sessions:v1:' + root.dataset.userId + ':' + root.dataset.date;
+        var stored = localStorage.getItem(key);
+        if (stored && stored !== root.dataset.workoutId && ids.indexOf(stored) >= 0) {
+          root.setAttribute('data-session-restore', 'pending');
+          // Watchdog independente do módulo/app: nenhuma falha de rede,
+          // timeout ou JavaScript ausente deixa a interface oculta.
+          setTimeout(function () {
+            if (root.getAttribute('data-session-restore') === 'pending') {
+              root.removeAttribute('data-session-restore');
+            }
+          }, 3500);
+        }
+      } catch (error) {}
+    })();
+  </script>
+  <% } %>
 </section>

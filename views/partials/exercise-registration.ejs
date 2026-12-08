@@ -1,4 +1,4 @@
-<div class="quick-sheet" data-registration-sheet data-exercise-id="<%= exercise.id %>" data-date="<%= view.date %>">
+<div class="quick-sheet" data-registration-sheet data-modal-context data-exercise-id="<%= exercise.id %>" data-date="<%= view.date %>" data-session-id="<%= view.selectedWorkoutId || '' %>" data-entry-id="<%= entry?.id || '' %>">
   <div class="sheet-head">
     <div><div class="eyebrow">PRUMO / REGISTRO INDIVIDUAL</div><h2 id="sheetTitle"><%= exercise.name %></h2></div>
     <button type="button" class="sheet-close" data-modal-close aria-label="Fechar janela">×</button>
@@ -7,6 +7,27 @@
     <div class="quick-cover"><div class="registration-visual"><%- include('muscle-icon',{iconGroup:registrationIconGroup}) %></div></div>
     <div class="quick-tags"><span><%= exercise.primaryGroup || exercise.groups[0] || 'Grupo muscular não informado' %></span></div>
     <section class="quick-registration" aria-labelledby="registration-title">
+      <% if (view.multiSession) { %>
+        <% const completion = entry?.completion || { totalSets: 0, completedSets: 0, allCompleted: false }; const percent = completion.totalSets ? Math.round(completion.completedSets / completion.totalSets * 100) : 0; %>
+        <div class="quick-section-head"><div><div class="eyebrow">REGISTRO DO DIA</div><h3 id="registration-title">Suas séries.</h3></div><span class="quick-count"><%= completion.completedSets %>/<%= completion.totalSets %> concluídas</span></div>
+        <div class="quick-progress"><i style="width:<%= percent %>%"></i></div>
+        <% if (entry && entry.sets.length) { %>
+          <ul class="session-set-list">
+            <% entry.sets.forEach(function (set) { const planned = set.plannedRepsMin || set.plannedRepsMax ? `${set.plannedRepsMin ?? '—'}–${set.plannedRepsMax ?? '—'}` : '—'; const done = set.actualReps ?? '—'; %>
+              <li class="<%= set.completed ? 'is-done' : '' %>">
+                <span>Série <%= set.setNumber %></span>
+                <span>Prev. <%= planned %></span>
+                <span>Feito <%= done %></span>
+                <span><%= set.completed ? 'Concluída' : 'Pendente' %></span>
+              </li>
+            <% }) %>
+          </ul>
+        <% } else { %>
+          <p class="registration-empty"><%= entry ? 'Esta entrada ainda não tem séries registradas.' : 'Esta sessão ainda não tem uma entrada para este exercício.' %> A execução de séries chega na Fase 5B.</p>
+        <% } %>
+        <button type="button" class="add-set33" disabled aria-disabled="true" title="Séries individuais indisponíveis">+ Adicionar série</button>
+        <p class="quick-save-note">Registro somente leitura: os valores refletem as séries reais desta sessão.</p>
+      <% } else { %>
       <div class="quick-section-head"><div><div class="eyebrow">REGISTRO DO DIA</div><h3 id="registration-title">Suas séries.</h3></div><span class="quick-count"><%= entry && entry.done ? '1/1 realizadas' : '0/1 realizadas' %></span></div>
       <div class="quick-progress"><i style="width:<%= entry && entry.done ? '100%' : '0%' %>"></i></div>
       <% if(entry){ %>
@@ -23,6 +44,7 @@
         <button type="button" class="add-set33" disabled aria-disabled="true" title="Séries individuais indisponíveis">+ Adicionar série</button>
       <% } else { %><p class="registration-empty">Adicione pela Biblioteca para começar o registro neste dia.</p><% } %>
       <p class="quick-save-note">Alterações salvas automaticamente no treino selecionado.</p>
+      <% } %>
     </section>
     <details class="quick-info"><summary>Como executar e musculatura <span>⌄</span></summary>
       <% if(exercise.description){ %><p><%= exercise.description %></p><% } %>

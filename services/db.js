@@ -3,11 +3,24 @@ import mysql from 'mysql2/promise';
 import { config } from '../config.js';
 
 /**
- * Pool único de conexões com o MySQL.
+ * Opções de conexão compartilhadas pelo pool da aplicação.
  *
- * dateStrings evita que DATE/DATETIME sejam convertidos para Date no fuso do
- * processo: o banco guarda UTC (my.cnf com default-time-zone=+00:00) e o
- * workoutStore converte para ISO 8601.
+ * - `timezone: 'Z'` + `dateStrings: true`: DATETIME/DATE chegam como string e
+ *   são lidos/gravados como UTC, independente do TZ do host ou do container;
+ * - `charset: 'utf8mb4'`: acentuação e emojis em nomes/observações.
+ *
+ * Exportado para teste de regressão: o app inteiro (serviços, runner de
+ * migrations e importador) usa este pool, então o fuso efetivo é o do banco
+ * (`@@session.time_zone`) e não o fuso local do processo.
+ */
+export const CONNECTION_OPTIONS = Object.freeze({
+  charset: 'utf8mb4',
+  timezone: 'Z',
+  dateStrings: true,
+});
+
+/**
+ * Pool único de conexões com o MySQL.
  */
 let pool = null;
 
@@ -22,9 +35,7 @@ export function getPool() {
       waitForConnections: true,
       connectionLimit: config.database.connectionLimit,
       queueLimit: 0,
-      charset: 'utf8mb4',
-      timezone: 'Z',
-      dateStrings: true,
+      ...CONNECTION_OPTIONS,
     });
   }
 

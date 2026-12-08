@@ -1,8 +1,14 @@
-<% const entry = view.entries.find(item => item.exerciseId === exercise.id); %>
+<% const currentEntry = (typeof entry !== 'undefined' && entry) ? entry : (view.multiSession ? null : view.entries.find(item => item.exerciseId === exercise.id)); %>
 <% const primaryGroup = exercise.primaryGroup || exercise.groups[0] || ''; %>
 <% const secondaryGroups = exercise.groups.filter(group => group && group !== primaryGroup); %>
 <% const mappings = Array.isArray(exercise.mappings) ? exercise.mappings : []; %>
-<div class="sheet-head">
+<div
+  class="sheet-head"
+  data-modal-context
+  data-date="<%= view.date %>"
+  data-session-id="<%= view.selectedWorkoutId || '' %>"
+  data-entry-id="<%= currentEntry?.id || '' %>"
+>
   <div>
     <div class="eyebrow">PRUMO / <%= (primaryGroup || 'EXERCÍCIO').toLocaleUpperCase('pt-BR') %></div>
     <h2 id="sheetTitle"><%= exercise.name %></h2>
@@ -32,9 +38,15 @@
     <h3 class="detail-title">Seu desempenho.</h3>
     <div class="detail-record">
       <div class="eyebrow">ÚLTIMO REGISTRO</div>
-      <% if (entry) { %>
-        <h2><%= formatNumber(entry.weight) %> kg × <%= entry.reps || '—' %> reps.</h2>
-        <p><%= entry.done ? 'Concluído' : 'Pendente' %> · <%= view.date.split('-').reverse().join('/') %></p>
+      <% if (currentEntry) { %>
+        <% if (view.multiSession) { %>
+          <h2><%= currentEntry.statusLabel %></h2>
+          <p><%= currentEntry.completion.completedSets %> de <%= currentEntry.completion.totalSets %> séries concluídas · <%= view.date.split('-').reverse().join('/') %></p>
+          <% if (!currentEntry.completion.totalSets) { %><p>Ainda não há séries registradas nesta entrada.</p><% } %>
+        <% } else { %>
+          <h2><%= formatNumber(currentEntry.weight) %> kg × <%= currentEntry.reps || '—' %> reps.</h2>
+          <p><%= currentEntry.done ? 'Concluído' : 'Pendente' %> · <%= view.date.split('-').reverse().join('/') %></p>
+        <% } %>
       <% } else { %>
         <h3>Seu primeiro registro começa aqui.</h3>
       <% } %>
@@ -68,9 +80,10 @@
   <div class="detail-pills"><button type="button" disabled aria-disabled="true" aria-pressed="false">♡ Favoritar</button></div>
 </div>
 <div class="sheet-footer">
+  <% const multi = view.multiSession === true; const workoutId = view.selectedWorkoutId || null; const addUrl = multi ? (workoutId ? `/api/workouts/${workoutId}/entries` : '/api/workouts') : `/workouts/${view.date}/entries`; const addValues = multi && !workoutId ? { date: view.date, exerciseId: exercise.id } : { exerciseId: exercise.id }; %>
   <% if (registered) { %>
     <button type="button" class="primary" disabled aria-disabled="true">Já está no treino ✓</button>
   <% } else { %>
-    <button type="button" class="primary" hx-post="/workouts/<%= view.date %>/entries" hx-vals='{"exerciseId": <%= exercise.id %>}' hx-target="<%= typeof onLibrary !== 'undefined' && onLibrary ? `#ex-${exercise.id}` : '#day-panel' %>" hx-swap="outerHTML" hx-on::after-request="if (event.detail.successful) this.closest('dialog').close()">Adicionar ao treino <span>+</span></button>
+    <button type="button" class="primary" hx-post="<%= addUrl %>" hx-vals='<%= JSON.stringify(addValues) %>' <% if (multi) { %>hx-swap="none" hx-disabled-elt="this"<% } else { %>hx-target="<%= typeof onLibrary !== 'undefined' && onLibrary ? `#ex-${exercise.id}` : '#day-panel' %>" hx-swap="outerHTML" hx-on::after-request="if (event.detail.successful) this.closest('dialog').close()"<% } %>>Adicionar ao treino <span>+</span></button>
   <% } %>
 </div>

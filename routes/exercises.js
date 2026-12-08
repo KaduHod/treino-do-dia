@@ -6,6 +6,25 @@ import { getExercise } from '../services/exerciseApi.js';
 
 const router = Router();
 
+function positiveInt(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+function findViewEntry(view, exerciseId, entryId) {
+  const list = Array.isArray(view.entries) ? view.entries : [];
+  if (entryId) {
+    return list.find((item) => item.id === entryId && item.exerciseId === exerciseId) ?? null;
+  }
+  if (view.multiSession) {
+    // Com o novo modelo, `exerciseId` sozinho não identifica uma entrada.
+    // Só devolvemos uma entrada quando ela é inequívoca no dia/sessão.
+    const matches = list.filter((item) => item.exerciseId === exerciseId);
+    return matches.length === 1 ? matches[0] : null;
+  }
+  return list.find((item) => item.exerciseId === exerciseId) ?? null;
+}
+
 /**
  * Lista de exercícios para o HTMX (busca + filtro por grupo muscular).
  * Alvo: #exercise-list (outerHTML).
@@ -18,6 +37,7 @@ router.get(
       date,
       search: typeof req.query.search === 'string' ? req.query.search : '',
       group: typeof req.query.group === 'string' ? req.query.group : '',
+      workoutId: typeof req.query.workout === 'string' ? req.query.workout : null,
     });
     const currentUrl = req.get('HX-Current-URL') || '';
     const onLibrary = new URL(currentUrl || 'http://localhost/').pathname === '/library'
@@ -38,7 +58,9 @@ router.get(
   asyncHandler(async (req, res) => {
     const date = normalizeDate(req.query.date);
     const exerciseId = Number(req.params.id);
-    const view = await buildStatsView(date);
+    const workoutId = typeof req.query.workout === 'string' ? req.query.workout : null;
+    const entryId = positiveInt(req.query.entry);
+    const view = await buildStatsView(date, { workoutId });
     const currentUrl = req.get('HX-Current-URL') || '';
     const onLibrary = new URL(currentUrl || 'http://localhost/').pathname === '/library';
 
@@ -53,9 +75,9 @@ router.get(
     try {
       const exercise = await getExercise(exerciseId);
       const registered = view.registeredIds.has(exercise.id);
+      const entry = findViewEntry(view, exercise.id, entryId);
       if (req.query.mode === 'register') {
         const rawGroup = exercise.groups.find((name) => req.app.locals.muscleIconGroup(name));
-        const entry = view.entries.find((item) => item.exerciseId === exercise.id);
         return res.render('partials/exercise-registration', {
           view,
           exercise,
@@ -64,7 +86,7 @@ router.get(
           registrationIconGroup: rawGroup ? req.app.locals.muscleIconGroup(rawGroup) : '',
         });
       }
-      return res.render('partials/exercise-detail', { view, exercise, registered, onLibrary });
+      return res.render('partials/exercise-detail', { view, exercise, entry, registered, onLibrary });
     } catch (error) {
       res.render('partials/exercise-detail-error', {
         view,

@@ -1,0 +1,70 @@
+<% const daySessions = Array.isArray(view.sessions) ? view.sessions : []; %>
+<% if (view.multiSession && daySessions.length) { %>
+<div class="session-bar" data-session-bar>
+  <div class="session-selector" role="tablist" aria-label="Treinos deste dia" data-session-selector>
+    <% daySessions.forEach(function (session) { %>
+      <button
+        type="button"
+        role="tab"
+        id="session-tab-<%= session.id %>"
+        class="session-chip<%= session.selected ? ' is-selected' : '' %>"
+        aria-selected="<%= session.selected ? 'true' : 'false' %>"
+        aria-controls="day-panel"
+        data-session-id="<%= session.id %>"
+        tabindex="<%= session.selected ? 0 : -1 %>"
+        title="<%= session.displayName %> — <%= session.statusLabel %>"
+        hx-get="/day?date=<%= encodeURIComponent(view.date) %>&amp;workout=<%= session.id %>"
+        hx-target="#training-page"
+        hx-swap="outerHTML"
+        hx-sync="#training-page:replace"
+        hx-on::before-request="this.closest('[data-session-bar]')?.classList.add('is-switching')"
+        hx-on::after-request="this.closest('[data-session-bar]')?.classList.remove('is-switching')"
+      >
+        <span class="session-chip-name"><%= session.displayName %></span>
+        <span class="session-chip-status" data-status="<%= session.status %>"><% if (session.name) { %>Treino <%= session.sequenceInDay %> · <% } %><%= session.statusLabel %></span>
+      </button>
+    <% }) %>
+  </div>
+  <button
+    type="button"
+    class="session-add"
+    data-open-session-dialog
+    aria-haspopup="dialog"
+    aria-controls="session-dialog"
+    title="Criar outro treino para este dia"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+    <span>Novo treino</span>
+  </button>
+</div>
+<% if (view.finishedNotice) { %>
+  <p class="session-notice" role="status"><%= view.finishedNotice %></p>
+<% } %>
+<dialog id="session-dialog" class="prumo-dialog session-dialog" aria-labelledby="session-dialog-title" data-session-dialog>
+  <div class="prumo-dialog-head">
+    <div>
+      <p class="prumo-eyebrow">PRUMO / NOVO TREINO</p>
+      <h2 id="session-dialog-title">Outro treino neste dia</h2>
+    </div>
+    <button class="prumo-icon-button" type="button" data-close-dialog aria-label="Fechar criação de treino">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+    </button>
+  </div>
+  <form class="session-form" data-session-create-form hx-post="/api/workouts" hx-swap="none" hx-disabled-elt="find button[type='submit']">
+    <div class="prumo-dialog-body">
+      <p class="session-form-date">Data do treino: <b><%= view.dateLabel || view.date %></b></p>
+      <input type="hidden" name="date" value="<%= view.date %>" />
+      <label class="session-field">
+        <span>Nome do treino <small>(opcional)</small></span>
+        <input name="name" type="text" maxlength="120" autocomplete="off" placeholder="Ex.: Peito e tríceps" data-session-name />
+      </label>
+      <p class="session-hint">Sem nome, o treino aparece como “Treino N” conforme a ordem do dia. O nome automático não é salvo.</p>
+      <p class="session-form-error" data-session-error role="alert" hidden></p>
+    </div>
+    <div class="sheet-footer">
+      <button type="button" class="prumo-button prumo-secondary" data-close-dialog>Cancelar</button>
+      <button type="submit" class="prumo-button prumo-primary">Criar treino</button>
+    </div>
+  </form>
+</dialog>
+<% } %>

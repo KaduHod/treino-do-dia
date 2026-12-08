@@ -3,7 +3,7 @@
 > Registro compacto das decisões técnicas e visuais aprovadas. As regras permanentes estão em
 > `references/AGENTS.md`; o plano, em `references/ROADMAP.md`; o estado, em `references/HANDOFF.md`.
 >
-> Atualizado em: 06/12/2026 · Checkpoint pós-Fase 4B · Status geral: vigente para o redesign V46
+> Atualizado em: 06/12/2026 · Checkpoint pós-5A.2.1 · Status geral: vigente para o redesign V46
 
 ## Índice
 
@@ -32,6 +32,18 @@
 | D21 | Migrations em três fases, sem execução automática | Aprovada (Fase 4A; expansão aplicada na 4B) |
 | D22 | Sequência oficial 4A/4B/5A/5B/5C/6 | Aprovada (4A/4B concluídas) |
 | D23 | Seed pessoal não distribuível | Aprovada |
+| D24 | Ativação da camada multi-sessão por feature flag de código | Aprovada (Fase 5A.1; revisada) |
+| D25 | Conclusão de entrada derivada das séries, nunca persistida | Aprovada (Fase 5A.1) |
+| D26 | Caminhos de escrita legados mutuamente exclusivos | Aprovada (revisão 5A.1) |
+| D27 | Catálogo é a fonte do snapshot de `exercise_name` | Aprovada (revisão 5A.1) |
+| D28 | Status de execução e exclusão de sessão finalizada bloqueados até a 5B | Aprovada (revisão 5A.1) |
+| D29 | Seletor compacto de sessões entre calendário e rotinas | Aprovada (5A.2.1) |
+| D30 | Preferência de sessão em localStorage por usuário + data | Aprovada (5A.2.1) |
+| D31 | Dia vazio sem criação avulsa; primeira sessão nasce com o primeiro exercício | Aprovada (5A.2.1) |
+| D32 | Nome da sessão livre/opcional; `Treino N` é visual e derivado | Aprovada (5A.2.1) |
+| D33 | Sessão recém-criada é selecionada automaticamente | Aprovada (5A.2.1) |
+| D34 | Aviso de conclusão somente com ≥2 sessões `finished` reais | Aprovada (5A.2.1) |
+| D35 | Interface nova inativa preserva integralmente o caminho legado | Aprovada (5A.2.1) |
 
 ## D01 — Portabilidade direta dos componentes da V46
 
@@ -209,7 +221,7 @@
 
 **Consequências:** a Fase 4B não implementa funcionalidades futuras; a transição não roda junto com a expansão; a contração só ocorre após validação funcional. Cada etapa exige autorização e evidências próprias.
 
-**Status em 06/12/2026:** fases 00–04B concluídas; `expansion/0001` e `0002` aplicadas e validadas. O checkpoint de encerramento preservou o backup pré-expansão e gerou backup pós-expansão verificado. A Fase 5A é a próxima etapa, ainda não iniciada.
+**Status em 06/12/2026:** fases 00–04B concluídas; `expansion/0001` e `0002` aplicadas e validadas. O checkpoint de encerramento preservou o backup pré-expansão e gerou backup pós-expansão verificado. A **5A.1** (serviços/rotas) e a **5A.2.1** (UI multi-sessão) foram concluídas na mesma data, atrás de flag e sem migrations; a **5A.2.2** — transição `1001`–`1003`, virada do flag e validação real — segue pendente de autorização.
 
 ## D23 — Seed pessoal não distribuível
 
@@ -219,13 +231,112 @@
 
 **Consequências:** o repositório continua funcional para uso pessoal, mas não é distribuível como está. O `ON DUPLICATE KEY UPDATE id=id` evita sobrescrever o usuário atual.
 
+## D24 — Ativação da camada multi-sessão por feature flag de código
+
+**Contexto:** entre a 5A.1 e a transição `1001`–`1003` existe uma janela em que o schema tem `workout_entries.position` ainda anulável, identidades antigas ainda ativas e o código legado escrevendo por data/exercise_id.
+
+**Decisão:** a camada nova fica atrás de `FEATURES.multiSessionWorkouts` em `lib/features.js` (`false` no repositório). A ativação é uma mudança de código revisada e versionada, não uma variável de ambiente, e segue a ordem: parar escritores → backup novo → `1001`–`1003` → flag → UI da 5A.2. A contração `2001` **não** é pré-requisito da ativação; ela pertence à 5C, após a 5B validada.
+
+**Consequências:** com o flag desligado o comportamento é idêntico ao da Fase 4B (`/api` → 404, `/health` → 200, telas e escrita legadas inalteradas). Ligar o flag antes da transição faria a API nova escrever em `position`/identidades ainda não migradas; rodar `2001` antes do flag não traz benefício e remove colunas que o app legado ainda usa. O `.env` não alterna funcionalidades, evitando divergência entre ambientes.
+
+## D25 — Conclusão de entrada derivada das séries, nunca persistida
+
+**Contexto:** o modelo legado guardava `done` por entrada; o modelo novo guarda `completed` por série. Manter os dois sincronizados criaria duas fontes de verdade sujeitas a divergência.
+
+**Decisão:** `workout_entries` não tem coluna de conclusão. `deriveCompletion(sets)` (`lib/workoutRules.js`) calcula `totalSets`, `completedSets`, `allCompleted`, `actualReps` e `volumeKg` a partir de `workout_sets`. Reps realizadas e volume consideram **apenas séries concluídas**: valores digitados em série não concluída não são desempenho realizado. A série guarda `completed` e `completed_at` de forma coerente (`COALESCE` ao marcar, `NULL` ao desmarcar, atendendo ao CHECK do schema). Os serviços novos nunca escrevem `reps`, `weight_kg` ou `done`.
+
+**Consequências:** não há backfill de conclusão na transição e o resumo sempre reflete as séries atuais. O custo é recalcular o resumo por leitura (barato, o conjunto por entrada é pequeno) e a impossibilidade de "concluir" uma entrada sem séries. Até a 5B, a UI legada continua exibindo `done` da tabela antiga; a troca de fonte ocorre junto com a ativação da 5A.2/5B.
+
+## D26 — Caminhos de escrita legados mutuamente exclusivos
+
+**Contexto:** `routes/workouts.js` grava por `(date, exercise_id)` e depende das unicidades antigas e das colunas `reps`/`weight_kg`/`done`. Com o modelo novo ativo, esses escritores não podem coexistir com `workout_sets`/`position`, mesmo que o roteador legado permaneça montado por engano.
+
+**Decisão:** `server.js` monta **ou** `routes/workouts.js` (flag desligado) **ou** `routes/sessions.js` em `/api` (flag ligado). Em profundidade, `legacyWriteGuard()` no roteador legado, `assertLegacyWritesAllowed()` em `workoutStore.addEntry/updateEntry/removeEntry` e no `scripts/import-workouts.js` recusam escrita legada com o flag ativo (409 `LEGACY_WRITE_DISABLED`). Leituras legadas (`workoutStore.getDay` via dashboard) seguem liberadas até a 5A.2.
+
+**Consequências:** não existe janela de dual-write: uma vez ligado o flag, nenhuma rota ou script escreve por data/exercise_id. A guarda é testada com duplos (flag injetável) e por verificação do mapeamento exclusivo em `server.js`. Quando a UI nova cobrir todos os fluxos, `workoutStore` pode ser aposentado; até lá, continua servindo de leitura.
+
+## D27 — Catálogo é a fonte do snapshot de `exercise_name`
+
+**Contexto:** o navegador enviava `exerciseName` junto com `exerciseId`, permitindo gravar nome inexistente ou divergente do catálogo. `exercise_name` é snapshot histórico e precisa refletir o exercício real no momento da criação.
+
+**Decisão:** `addEntry` valida `exerciseId` via `services/exerciseApi.js` (`getCachedExercise` → `getExercise`) e grava o `name` retornado; qualquer `exerciseName` do cliente é ignorado. A consulta ocorre **fora da transação**, para não manter conexão MySQL aberta durante uma chamada HTTP. `updateEntry` só aceita `notes`: tentativa de renomear o snapshot → 400.
+
+**Consequências:** não é possível cadastrar exercício inexistente (404 do catálogo → 404 `NOT_FOUND`) nem gravar nome arbitrário. A API Go continua sendo a única fonte do catálogo (D03): nada é duplicado no MySQL. Indisponibilidade do catálogo vira 502 `CATALOG_UNAVAILABLE`, sem efeitos no banco.
+
+## D28 — Status de execução e exclusão de sessão finalizada bloqueados até a 5B
+
+**Contexto:** `updateSession` aceitava qualquer transição da máquina de estados, mas `in_progress`/`paused`/`finished` exigem `started_at`/`finished_at`/`duration_seconds` coerentes e cronômetros, que só a 5B implementa. Do mesmo modo, excluir sessão `finished` envolve uma política de histórico ainda não definida.
+
+**Decisão:** `createSession` cria sempre `planned`; `updateSession` aceita `name`, `notes` e `planned`↔`canceled`; status de execução → 422 com mensagem da Fase 5B. `deleteSession` recusa `finished` com 422. Nenhuma correção de registro altera timestamps de execução.
+
+**Consequências:** o banco nunca recebe sessão artificialmente finalizada/pausada/em execução nem histórico excluído por engano. A 5B substituirá a guarda por transições com timestamps reais e definirá a política de exclusão; a 5C pode então revisar `2001`.
+
+## D29 — Seletor compacto de sessões entre calendário e rotinas
+
+**Contexto:** a home precisa alternar entre as sessões reais do dia sem redesenhar a página de Treino aprovada na V46.
+
+**Decisão:** inserir um `tablist` horizontal compacto logo após a semana do calendário e antes da barra de rotinas. Cada chip mostra `displayName`, status real e estado selecionado; suporta uma, duas ou várias sessões, nomes longos com ellipsis e rolagem horizontal em telas estreitas. A sessão selecionada determina card principal, métricas, exercícios, estados vazios e ações.
+
+**Consequências:** a composição V46 permanece; o seletor não ocupa área fixa além da linha necessária. A identificação visual vem de `sequence_in_day`/`name`, nunca do id global. Apenas a borda/fundo/status mudam entre chips; o status também é textual (não depende só de cor).
+
+## D30 — Preferência de sessão em localStorage por usuário + data
+
+**Contexto:** a seleção precisa sobreviver a navegações, mas o servidor EJS não lê localStorage e a URL não deve ser o mecanismo de persistência.
+
+**Decisão:** usar a chave própria `prumo:sessions:v1:<userId>:<date>` guardando apenas o id numérico da sessão. Cada data/usuário tem sua preferência. Requisições podem levar `workout=<id>` explicitamente para identificar a sessão pedida; o servidor valida se o id pertence ao usuário e ao dia, senão usa a primeira sessão real. Preferências inválidas/obsoletas são removidas. Nada de dados de treino, credenciais ou informações sensíveis no localStorage.
+
+**Consequências:** a restauração é coordenada: um script inline marca `data-session-restore="pending"` antes da pintura quando a preferência difere do renderizado; `public/js/app.js` faz no máximo **uma** requisição, via formulários com `hx-sync="...:replace"`. Preferência igual ao HTML renderizado não gera requisição. `?session=` não é usado.
+
+## D31 — Dia vazio sem criação avulsa; primeira sessão nasce com o primeiro exercício
+
+**Contexto:** a criação de uma sessão vazia em dia sem treino duplicaria o fluxo de montagem e poderia gerar sessões órfãs se o registro do exercício falhasse.
+
+**Decisão:** não existe ação “Nova sessão” em dia vazio. Na Biblioteca, adicionar o primeiro exercício envia `POST /api/workouts { date, exerciseId }`; o serviço `entryService.createSessionWithEntry` valida o catálogo **antes** da transação e cria sessão + entrada (`position = 1`) na mesma transação, travando o usuário antes de `sequence_in_day`. A partir da primeira sessão, o diálogo “Novo treino” cria sessões adicionais.
+
+**Consequências:** falha de catálogo/banco não deixa sessão vazia; não há limite artificial de sessões diárias; nenhuma sessão existente é reutilizada silenciosamente quando a ação é criar outra. O fluxo legado de primeiro treino permanece intocado com o flag desligado.
+
+## D32 — Nome da sessão livre/opcional; `Treino N` é visual e derivado
+
+**Contexto:** exigir nome atrapalharia a criação rápida; persistir “Treino 1” faria o banco parecer conter um nome informado pelo usuário.
+
+**Decisão:** o diálogo oferece apenas nome opcional (máx. 120). Quando `name` está vazio/NULL, a UI deriva `Treino <sequence_in_day>`. O valor automático nunca é gravado em `workouts.name` nem enviado como nome do usuário. O id global nunca é usado como número visual.
+
+**Consequências:** renomear/ordenar permanece fiel ao banco; a interface não cria dados fictícios. Nomes extensos são truncados visualmente com ellipsis e permanecem acessíveis por `title`/`aria-label`.
+
+## D33 — Sessão recém-criada é selecionada automaticamente
+
+**Contexto:** após criar uma sessão, o usuário espera continuar nela, não voltar à primeira.
+
+**Decisão:** ao receber `prumo:session` com `action = session-created`, o cliente grava a nova sessão como preferência da data e atualiza os fragmentos dependentes com `workout = sessionId`. O mesmo vale para a primeira sessão criada junto ao primeiro exercício na Biblioteca.
+
+**Consequências:** a seleção e todos os componentes (card, métricas, exercícios, Biblioteca) refletem a mesma identidade; a data selecionada não muda.
+
+## D34 — Aviso de conclusão somente com ≥2 sessões `finished` reais
+
+**Contexto:** a V46 sugere um aviso de múltiplos treinos concluídos, mas a 5B ainda não finaliza sessões.
+
+**Decisão:** o servidor conta somente `status = 'finished'` da data selecionada. Zero/uma → nenhum aviso; duas ou mais → “Você concluiu N treinos hoje.” na data atual e “N treinos concluídos neste dia.” nas demais. Sessões `canceled`, entradas ou séries concluídas não contam.
+
+**Consequências:** o aviso fica naturalmente oculto até a 5B e nunca é demonstrado com dados fictícios. A mensagem é textual, `role="status"` e não bloqueia criar novas sessões.
+
+## D35 — Interface nova inativa preserva integralmente o caminho legado
+
+**Contexto:** a 5A.2.1 começa antes das migrations `1001`–`1003`; o schema ainda não tem `sequence_in_day`/`position NOT NULL` e o app legado é o único caminho válido.
+
+**Decisão:** todas as partials/ações novas são condicionais a `view.multiSession` (derivado de `FEATURES.multiSessionWorkouts`). Com o flag `false`, o HTML servido continua sem seletor, sem diálogo, sem `/api` e com os mesmos endpoints por data/exercise_id; `services/dashboard.js` usa exclusivamente `workoutStore`. Com o flag `true`, nenhuma leitura/ação nova aponta para rota legada. A UI não depende da contração `2001`.
+
+**Consequências:** é possível revisar a interface antes da transição sem escrever no banco atual. O caminho novo só é exercitado por testes/renderização com duplos; a validação real ocorre após a ativação coordenada (5A.2.2).
+
 ## Pendências remanescentes (Fases 5A/5B/5C)
 
 | Tema | Pendência |
 | --- | --- |
 | Expansão | `0001`/`0002` aplicadas e validadas na 4B; nenhuma migration de transição/contração executada |
 | Backups | Manter `treino-20261206T174756Z.sql` (pré) e `treino-post-expansion-20261206T181151Z.sql` (pós); nunca restaurar sem autorização |
-| Horário | Aparente divergência MySQL × host explicada pela conversão de `DATETIME` no `mysql2`; confirmar clientes externos na 5A |
+| Camada nova | Serviços/rotas da 5A.1 prontos, revisados e testados; **120 testes unitários** no total, porém **inativos** atrás de `FEATURES.multiSessionWorkouts = false`; escritores legados mutuamente exclusivos e sem dual-write |
+| Interface 5A.2.1 | Seletor, diálogo de criação, preferência por usuário/data, primeiro treino atômico, aviso condicional e estados multi-sessão implementados **inativos**; caminho legado preservado e validado por GET |
+| Ativação | `transition/1001`–`1003`, virada do flag, UI real, validação de concorrência e procedimento de recuperação pertencem à **5A.2.2**, ainda não autorizada |
+| Horário | **Resolvido na 5A.1:** leitura real confirmou `@@session.time_zone = @@global.time_zone = +00:00`, `@@system_time_zone = UTC` e `NOW(3) = UTC_TIMESTAMP(3)`; container e host em UTC, host local em `America/Sao_Paulo`. Pool e runner usam `timezone:'Z'` + `dateStrings:true`; a camada nova anexa `Z` sem reconverter. `workout_date` continua sendo o dia local do usuário |
 | Escrita | Validação funcional E2E de `POST`/`PATCH`/`DELETE`, erros e concorrência ainda pendente |
 | Dados legados | `reps`, `weight_kg` e `done` não são convertidos em séries; decidir exportação/descarte antes da contração |
 | Autenticação | Login e isolamento multiusuário continuam previstos para a Fase 8; até lá, `DEFAULT_USER_ID=1` |

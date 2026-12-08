@@ -629,6 +629,12 @@ foi executada.
 - O código novo deve passar a preencher `sequence_in_day`, `position`, criar
   `workout_sets` e usar IDs de entrada/série.
 - A limpeza de dados de teste, se autorizada, ocorre nesta janela.
+- **Ordem de ativação (revisão 5A.1):** a virada de
+  `FEATURES.multiSessionWorkouts` acontece **depois** de 1001–1003 e **antes**
+  de 2001. A contração não é pré-requisito para ativar a API nova; 2001 remove
+  `reps`/`weight_kg`/`done` apenas na 5C, após a 5B validada. Com o flag ligado,
+  `server.js` deixa de montar o roteador legado e `workoutStore`/importador
+  recusam escrita por data/exercise_id (409 `LEGACY_WRITE_DISABLED`).
 
 Consultas de diagnóstico antes da transição (somente leitura):
 

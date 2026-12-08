@@ -1,6 +1,6 @@
 <form id="filter-form" class="library-search" aria-label="Buscar exercícios" onsubmit="return false">
     <label class="sr-only" for="library-search">Buscar exercício</label>
-    <input id="library-search" class="search" type="search" name="search" placeholder="Buscar por exercício, músculo ou equipamento..." value="<%= view.filters.search %>" autocomplete="off" hx-get="/exercises" hx-target="#exercise-list" hx-swap="outerHTML" hx-trigger="input changed delay:300ms, search" hx-vals='js:{date:document.getElementById("calendar-date")?.value||"",group:document.querySelector("[data-group-filter].chosen")?.dataset.groupFilter||""}' />
+    <input id="library-search" class="search" type="search" name="search" placeholder="Buscar por exercício, músculo ou equipamento..." value="<%= view.filters.search %>" autocomplete="off" hx-get="/exercises" hx-target="#exercise-list" hx-swap="outerHTML" hx-sync="#exercise-list:replace" hx-trigger="input changed delay:300ms, search" hx-vals='js:{date:document.getElementById("calendar-date")?.value||document.getElementById("training-page")?.dataset.date||document.getElementById("library-page")?.dataset.date||"",group:document.querySelector("[data-group-filter].is-active")?.dataset.groupFilter||"",workout:document.getElementById("selected-workout")?.value||document.getElementById("training-page")?.dataset.workoutId||document.getElementById("library-page")?.dataset.workoutId||""}' />
     <div class="line">
       <label>Equipamento
         <select disabled aria-disabled="true" title="Filtro por equipamento indisponível na API"><option>Todos</option></select>
@@ -11,7 +11,7 @@
 <div class="line section library-groups-heading"><h2>Grupos musculares.</h2><button type="button" class="ghost" data-clear-group>Ver todos</button></div>
 <nav class="group-grid" aria-label="Grupos musculares">
   <% view.groups.forEach(function(group){const visual=muscleIconGroup(group);const count=view.exercises.filter(e=>e.groups.some(g=>g.toLowerCase()===group.toLowerCase())).length; %>
-    <button type="button" class="group-tile <%= view.filters.group===group?'chosen':'' %>" data-group-filter="<%= group %>" aria-pressed="<%= view.filters.group===group %>">
+    <button type="button" class="group-tile <%= view.filters.group===group?'is-active':'' %>" data-group-filter="<%= group %>" aria-pressed="<%= view.filters.group===group %>">
       <%- include('muscle-icon',{group,iconGroup:visual}) %><span><%= group %></span><small><%= count %> exercícios</small>
     </button>
   <% }) %>

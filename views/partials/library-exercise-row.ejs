@@ -1,10 +1,11 @@
+<% const multi = view.multiSession === true; const workoutId = view.selectedWorkoutId || null; const modalQuery = `date=${encodeURIComponent(view.date)}${multi && workoutId ? `&workout=${workoutId}` : ''}`; const addUrl = multi ? (workoutId ? `/api/workouts/${workoutId}/entries` : '/api/workouts') : `/workouts/${view.date}/entries`; const addValues = multi && !workoutId ? { date: view.date, exerciseId: exercise.id } : { exerciseId: exercise.id }; %>
 <article id="ex-<%= exercise.id %>" class="catalog">
   <span class="num catalog-art" aria-hidden="true"><%- include('muscle-icon',{group:exercise.groups.find(group=>muscleIconGroup(group))||''}) %></span>
-  <button type="button" class="name grow" hx-get="/exercises/<%= exercise.id %>?date=<%= encodeURIComponent(view.date) %>" hx-target="#exercise-modal" hx-swap="innerHTML">
+  <button type="button" class="name grow" hx-get="/exercises/<%= exercise.id %>?<%= modalQuery %>" hx-target="#exercise-modal" hx-swap="innerHTML">
     <b><%= exercise.name %></b><br /><small><%= exercise.primaryGroup||'Grupo não informado' %></small>
   </button>
   <button type="button" class="fav" disabled aria-disabled="true" aria-pressed="false" title="Favoritos indisponíveis" aria-label="Favoritos indisponíveis">♡</button>
   <% if(view.registeredIds.has(exercise.id)){ %>
   <button type="button" class="primary" disabled aria-disabled="true" aria-label="Já está no treino" title="Já está no treino">✓</button><% }else{ %>
-  <button type="button" hx-post="/workouts/<%= view.date %>/entries" hx-vals='{"exerciseId":<%= exercise.id %>}' hx-target="#ex-<%= exercise.id %>" hx-swap="outerHTML" title="Adicionar <%= exercise.name %> ao treino" aria-label="Adicionar <%= exercise.name %> ao treino">+</button><% } %>
+  <button type="button" hx-post="<%= addUrl %>" hx-vals='<%= JSON.stringify(addValues) %>' <% if (multi) { %>hx-swap="none" hx-disabled-elt="this"<% } else { %>hx-target="#ex-<%= exercise.id %>" hx-swap="outerHTML"<% } %> title="Adicionar <%= exercise.name %> ao treino" aria-label="Adicionar <%= exercise.name %> ao treino">+</button><% } %>
 </article>

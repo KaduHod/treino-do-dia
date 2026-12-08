@@ -6,9 +6,11 @@ import { config } from './config.js';
 import { asyncHandler } from './lib/asyncHandler.js';
 import { roleLabel } from './lib/labels.js';
 import { muscleIconGroup } from './lib/muscleIcons.js';
+import { isFeatureEnabled } from './lib/features.js';
 import pagesRouter from './routes/pages.js';
 import exercisesRouter from './routes/exercises.js';
 import workoutsRouter from './routes/workouts.js';
+import sessionsRouter from './routes/sessions.js';
 import { closePool, pingDatabase } from './services/db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -31,7 +33,22 @@ app.use(express.json());
 
 app.use('/', pagesRouter);
 app.use('/exercises', exercisesRouter);
-app.use('/workouts', workoutsRouter);
+
+/**
+ * Exclusividade dos caminhos de escrita (revisão da Fase 5A.1, D24):
+ *
+ * - flag desativado (estado atual): o roteador legado responde em /workouts e
+ *   grava por data/exercise_id;
+ * - flag ativado (depois de 1001–1003): o roteador legado NÃO é montado e a
+ *   API de sessões passa a responder em /api. As leituras de página continuam
+ *   em `pagesRouter`/`dashboard.js` até a UI da 5A.2.
+ */
+if (isFeatureEnabled('multiSessionWorkouts')) {
+  app.use('/api', sessionsRouter);
+} else {
+  app.use('/workouts', workoutsRouter);
+}
+
 
 app.get(
   '/health',
@@ -76,6 +93,11 @@ const server = app.listen(config.port, () => {
   console.log(`[treino] API de exercícios: ${config.exercisesApiUrl}`);
   console.log(
     `[treino] MySQL: ${config.database.user}@${config.database.host}:${config.database.port}/${config.database.name}`,
+  );
+  console.log(
+    isFeatureEnabled('multiSessionWorkouts')
+      ? '[treino] escrita: multi-sessão em /api (legado /workouts desligado)'
+      : '[treino] escrita: legada por data/exercise_id em /workouts (/api desligado)',
   );
 });
 

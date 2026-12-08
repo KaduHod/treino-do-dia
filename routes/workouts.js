@@ -1,11 +1,20 @@
 import { Router } from 'express';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { isValidISODate } from '../lib/dates.js';
+import { legacyWriteGuard } from '../lib/features.js';
 import { buildStatsView } from '../services/dashboard.js';
 import { getCachedExercise, getExercise } from '../services/exerciseApi.js';
 import { addEntry, getDay, removeEntry, updateEntry } from '../services/workoutStore.js';
 
 const router = Router();
+
+/**
+ * Escritores mutuamente exclusivos (revisão 5A.1): além de `server.js` não
+ * montar este roteador com o modelo multi-sessão ativo, esta guarda recusa
+ * qualquer POST/PATCH/DELETE por data/exercise_id — defesa em profundidade se
+ * o roteador for montado por engano.
+ */
+router.use(legacyWriteGuard());
 
 const MAX_REPS_LENGTH = 24;
 const MAX_WEIGHT_KG = 1000;
