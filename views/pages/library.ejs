@@ -16,7 +16,7 @@
     <input type="hidden" name="search" value="<%= view.filters.search %>" />
     <input type="hidden" name="group" value="<%= view.filters.group %>" />
   </form>
-  <div class="top"><div><div class="eyebrow">Movimento / Catálogo</div><h1 id="library-title">Biblioteca.</h1></div><span class="badge"><%= view.exercises.length %> exercícios</span></div>
+  <div class="top"><div><div class="eyebrow">Movimento / Catálogo</div><h1 id="library-title">Biblioteca.</h1></div><span class="badge prumo-library-count"><%= view.exercises.length %> exercícios</span></div>
   <section class="library-banner"><div><div class="eyebrow">PRUMO / EXERCISE INDEX</div><h2>Explore seu<br />próximo movimento.</h2><p>Encontre exercícios por grupo muscular.</p></div></section>
   <%- include('../partials/catalog', { view, onLibrary: true }) %>
   <% if (view.multiSession && (view.sessions || []).length) { %>

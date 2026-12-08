@@ -319,7 +319,9 @@ export async function getExercise(id) {
   const payload = unwrap(await request(`/exercises/${numericId}`));
   const exercise = normalizeExercise(payload);
   if (!exercise) {
-    throw new ExerciseApiError('A API retornou um exercício sem id válido.');
+    // A API real responde 200 com `{ id: 0, name: "" }` para um id inexistente.
+    // Isso é "não encontrado", não indisponibilidade do catálogo (502).
+    throw new ExerciseApiError('Exercício não encontrado na API.', { status: 404 });
   }
 
   return writeCache(detailCache, exercise.id, exercise);

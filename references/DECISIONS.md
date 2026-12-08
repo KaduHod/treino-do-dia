@@ -3,7 +3,7 @@
 > Registro compacto das decisões técnicas e visuais aprovadas. As regras permanentes estão em
 > `references/AGENTS.md`; o plano, em `references/ROADMAP.md`; o estado, em `references/HANDOFF.md`.
 >
-> Atualizado em: 06/12/2026 · Checkpoint pós-5A.2.1 · Status geral: vigente para o redesign V46
+> Atualizado em: 08/12/2026 · Checkpoint pós-5A.2.2A (ensaio isolado) · Status geral: vigente para o redesign V46
 
 ## Índice
 
@@ -221,7 +221,7 @@
 
 **Consequências:** a Fase 4B não implementa funcionalidades futuras; a transição não roda junto com a expansão; a contração só ocorre após validação funcional. Cada etapa exige autorização e evidências próprias.
 
-**Status em 06/12/2026:** fases 00–04B concluídas; `expansion/0001` e `0002` aplicadas e validadas. O checkpoint de encerramento preservou o backup pré-expansão e gerou backup pós-expansão verificado. A **5A.1** (serviços/rotas) e a **5A.2.1** (UI multi-sessão) foram concluídas na mesma data, atrás de flag e sem migrations; a **5A.2.2** — transição `1001`–`1003`, virada do flag e validação real — segue pendente de autorização.
+**Status em 08/12/2026:** fases 00–04B concluídas; `expansion/0001` e `0002` aplicadas e validadas. A **5A.1** (serviços/rotas) e a **5A.2.1** (UI multi-sessão) foram concluídas atrás de flag. A **5A.2.2A** executou `1001`–`1003`, integração real e concorrência **somente** em `treino_transition_test`; o schema `treino` permaneceu com `0001`/`0002` e a flag principal `false`. A **5A.2.2B** — transição definitiva, virada do flag e validação no schema principal — segue pendente de autorização.
 
 ## D23 — Seed pessoal não distribuível
 
@@ -333,9 +333,10 @@
 | --- | --- |
 | Expansão | `0001`/`0002` aplicadas e validadas na 4B; nenhuma migration de transição/contração executada |
 | Backups | Manter `treino-20261206T174756Z.sql` (pré) e `treino-post-expansion-20261206T181151Z.sql` (pós); nunca restaurar sem autorização |
-| Camada nova | Serviços/rotas da 5A.1 prontos, revisados e testados; **120 testes unitários** no total, porém **inativos** atrás de `FEATURES.multiSessionWorkouts = false`; escritores legados mutuamente exclusivos e sem dual-write |
+| Camada nova | Serviços/rotas da 5A.1 prontos, revisados e testados; **142 testes (141 passando + 1 integração gated)** no total, porém **inativos** atrás de `FEATURES.multiSessionWorkouts = false`; escritores legados mutuamente exclusivos e sem dual-write |
 | Interface 5A.2.1 | Seletor, diálogo de criação, preferência por usuário/data, primeiro treino atômico, aviso condicional e estados multi-sessão implementados **inativos**; caminho legado preservado e validado por GET |
-| Ativação | `transition/1001`–`1003`, virada do flag, UI real, validação de concorrência e procedimento de recuperação pertencem à **5A.2.2**, ainda não autorizada |
+| Ensaio 5A.2.2A | Backup, restauração, `1001`–`1003`, MySQL/API Go, concorrência e navegador validados **somente** em `treino_transition_test`; quatro bugs corrigidos; schema principal intocado |
+| Ativação 5A.2.2B | `transition/1001`–`1003` no schema `treino`, virada do flag, validação real no principal e procedimento de recuperação continuam pendentes de autorização explícita |
 | Horário | **Resolvido na 5A.1:** leitura real confirmou `@@session.time_zone = @@global.time_zone = +00:00`, `@@system_time_zone = UTC` e `NOW(3) = UTC_TIMESTAMP(3)`; container e host em UTC, host local em `America/Sao_Paulo`. Pool e runner usam `timezone:'Z'` + `dateStrings:true`; a camada nova anexa `Z` sem reconverter. `workout_date` continua sendo o dia local do usuário |
 | Escrita | Validação funcional E2E de `POST`/`PATCH`/`DELETE`, erros e concorrência ainda pendente |
 | Dados legados | `reps`, `weight_kg` e `done` não são convertidos em séries; decidir exportação/descarte antes da contração |

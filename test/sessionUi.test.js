@@ -304,6 +304,8 @@ test('Biblioteca multi-sessão carrega contexto da sessão e formulário de refr
   assert.match(html, /id="library-refresh"/);
   assert.match(html, /prumo:sessions:v1/);
   assert.match(html, /workout=11/);
+  // O contador é a âncora usada por app.js para replaceState de search/group.
+  assert.match(html, /class="badge prumo-library-count"/);
 });
 
 test('shell carrega o módulo de preferência antes do app.js', async () => {

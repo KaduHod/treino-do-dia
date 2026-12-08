@@ -5,9 +5,11 @@
 > e `expansion/0002_expand_user_features.sql`, após backup completo verificado.
 > O schema `treino` tem 11 tabelas; os dados legados foram preservados.
 > `transition/1001`–`1003`, `contraction/2001` e `baseline` **não** foram
-> executados. O código da Fase 3 continua compatível com a expansão; a
-> adaptação dos serviços/rotas ocorre na Fase 5A. O checkpoint de encerramento
-> gerou também um backup pós-expansão, registrado no §0 e no §9.1.2.
+> executados no schema principal. A **5A.2.2A** executou `1001`–`1003` somente
+> em `treino_transition_test` (schema isolado preservado) e manteve `2001`
+> pendente; `treino` continua com apenas `0001`/`0002`. O checkpoint de
+> encerramento da 4B gerou também um backup pós-expansão, registrado no §0 e no
+> §9.1.2.
 
 Ambiente de referência: MySQL 8.4.13, InnoDB, `utf8mb4`, schema `treino`,
 horários do banco em UTC. O catálogo de exercícios permanece exclusivamente
@@ -43,6 +45,29 @@ na API Go; `exercise_id` é referência externa, sem tabela local e sem FK.
   A investigação de clientes externos permanece para a 5A; nenhuma correção de
   infraestrutura foi aplicada.
 - Não executados: transição, contração e baseline. Recuperação: ver §9.4.
+
+### 0.1 Ensaio isolado da transição (5A.2.2A)
+
+Executado **somente** em `treino_transition_test`, criado para o ensaio e preservado para revisão.
+O schema `treino` não foi restaurado, alterado por DDL/DML nem teve migrations de transição.
+
+- Backup novo: `/home/carlos/backups/prumo/treino-transition-test-20261208T000223Z.sql` (21.486
+  bytes, modo `600`, 11 `CREATE TABLE`, 4 `INSERT`, sem `USE`/`CREATE DATABASE`/referências
+  qualificadas a `treino`), SHA-256
+  `caa70c824f7aac1c1e143c3a078a4f31908b0b53f1a44f87682149754c9020a2`.
+- Restauração: estrutura, índices, CHECKs, FKs, contagens `1/1/3/0/2` e `CHECKSUM TABLE` idênticos à
+  origem. A sessão legada de teste `workout_id=4` foi registrada e removida **após** o backfill,
+  preservando o usuário; nenhum agregado foi convertido em série.
+- Migrations: `1001_transition_backfill_positions` (`2eb19ad0f5c5e1b90998a4bf717788bfdb7479fd6ddc909df963d478575ab6e2`),
+  `1002_transition_seed_preferences` (`984deb8b44b08da132d2a457b33f2ddff30ab6b8f39e1d6eb86c7a7b25ab4ca7`) e
+  `1003_transition_identity_constraints` (`e1e3e194679e67d1a253cc0dc372e424c60df3c7858cbd117341908d5677f4aa`)
+  aplicadas; `2001` pendente.
+- Estrutura validada: backfill `1,2,3`, `position NOT NULL`, unicidade
+  `(user_id, workout_date, sequence_in_day)`, unicidade `(workout_id, position)`, índice não
+  exclusivo `(workout_id, exercise_id)`, `active_user_id` VIRTUAL, preferências padrão e colunas
+  legadas `reps`/`weight_kg`/`done` preservadas.
+- Integração/concorrência/browser reais: ver `HANDOFF.md` §1.8. A transição definitiva em `treino`
+  pertence à **5A.2.2B** e exige autorização explícita.
 
 ## 1. Modelo definitivo
 

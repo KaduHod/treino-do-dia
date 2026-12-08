@@ -75,6 +75,11 @@ test('addSet calcula set_number e grava planejado com locks workouts → entry',
   const entryLockIndex = calls.findIndex((call) => LOCK_ENTRY.test(call.sql));
   const maxIndex = calls.findIndex((call) => SET_NUMBER_MAX.test(call.sql));
   assert.ok(sessionLockIndex >= 0 && sessionLockIndex < entryLockIndex && entryLockIndex < maxIndex);
+  assert.match(
+    calls[maxIndex].sql,
+    /FOR UPDATE/,
+    'MAX(set_number) precisa ser current read; snapshot REPEATABLE READ gera 1062 concorrente',
+  );
 });
 
 test('addSet manual respeita o mesmo teto da numeração automática', async () => {

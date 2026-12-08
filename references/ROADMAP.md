@@ -4,7 +4,7 @@
 > `references/AGENTS.md`; as decisões aprovadas, em `references/DECISIONS.md`; o estado
 > detalhado, em `references/HANDOFF.md`.
 >
-> Atualizado em: 06/12/2026 · Checkpoint pós-5A.2.1 · Branch: `redesign/prumo-v46`
+> Atualizado em: 08/12/2026 · Checkpoint pós-5A.2.2A · Branch: `redesign/prumo-v46`
 
 ## 1. Visão geral
 
@@ -15,7 +15,7 @@
 | 02 | Shell, navegação e componentes globais | Concluída | 01 |
 | 03 | Redesign das telas existentes com dados reais | Concluída no escopo visual/estrutural; validação funcional dos fluxos de escrita pendente | 01, 02 |
 | 04 | **Modelagem MySQL** | **4A/4B concluídas**: expansão `0001`–`0002` aplicada e validada; transição/contração pendentes | 03 + autorização explícita |
-| 05 | **Implementação e transição** | **5A.1 e 5A.2.1 concluídas** (serviços/rotas e UI multi-sessão prontos, inativos e sem migrations); **5A.2.2, 5B e 5C pendentes** | 04B |
+| 05 | **Implementação e transição** | **5A.1, 5A.2.1 e 5A.2.2A concluídas** (serviços/rotas e UI prontos; ensaio real em schema isolado); **5A.2.2B, 5B e 5C pendentes** | 04B |
 | 06 | Rotinas e favoritos | Não iniciada | 04B, 5A, 5B |
 | 07 | Evolução e histórico | Não iniciada | 5B, 5C |
 | 08 | Perfil, metas, conquistas e autenticação | Não iniciada | 5A, 5B |
@@ -24,7 +24,7 @@
 
 Legenda: **Concluída** = entregue e validada no escopo da fase; **Não iniciada** = sem implementação; **Bloqueada** = depende de autorização do responsável.
 
-**Checkpoint 06/12/2026:** fases **00–04B concluídas**, **5A.1** (serviços/rotas) e **5A.2.1** (interface multi-sessão) **concluídas e inativas**. Próxima etapa: **5A.2.2** (checkpoint → parada de escritores → backup → limpeza só de testes → `1001`–`1003` → flag → testes reais), que exige autorização explícita.
+**Checkpoint 08/12/2026:** fases **00–04B concluídas**, **5A.1** (serviços/rotas) e **5A.2.1** (interface multi-sessão) concluídas e inativas; **5A.2.2A** (ensaio isolado em `treino_transition_test`) concluída. O schema `treino` segue apenas com `0001`/`0002`. Próxima etapa: **5A.2.2B** (backup → escritores parados → limpeza só de testes → `1001`–`1003` → flag → validação real no schema principal), que exige autorização explícita.
 
 ## 2. Detalhe das fases
 
@@ -86,16 +86,16 @@ Legenda: **Concluída** = entregue e validada no escopo da fase; **Não iniciada
 - App atual validada por GET/HTMX (`/health`, `/`, `/library`, `/day`, busca, filtros e detalhe), sem escrita.
 - Checkpoint de encerramento com backup pós-expansão verificado em `/home/carlos/backups/prumo/treino-post-expansion-20261206T181151Z.sql` (SHA-256 `ef3a70d7a01f05513b432f67aa2ea6f6ba127dac1459471e06b250f8a09b674d`); o dump pré-expansão foi preservado.
 
-**Pendente na 5A.2.2:**
-- Executar `transition/1001`–`1003` e ligar o flag em janela coordenada; a UI nova já está pronta e inativa.
-- Manter contração e baseline bloqueados até autorização específica; validar concorrência e recuperação reais.
+**Pendente na 5A.2.2B:**
+- Executar `transition/1001`–`1003` no schema principal e ligar o flag em janela coordenada; a UI nova já está pronta.
+- Manter contração e baseline bloqueados até autorização específica; repetir no schema principal a validação já feita isoladamente.
 
 **Regras:** a expansão 4B foi executada com autorização; `transition`, `contraction` e `baseline` continuam proibidos sem backup, revisão e autorização explícita.
 
 **Critério de saída (4A):** arquivos de modelagem/migrations/runner/documentação revisados e validação estática aprovada, com o banco intocado.
 **Critério de saída (4B):** backups pré e pós-expansão verificados, apenas `0001`/`0002` aplicadas, schema e app existente validados, sem transição/contração.
 
-### Fase 05 — Implementação e transição (5A.1 e 5A.2.1 concluídas; 5A.2.2 em diante pendente)
+### Fase 05 — Implementação e transição (5A.1, 5A.2.1 e 5A.2.2A concluídas; 5A.2.2B em diante pendente)
 
 **Objetivo:** adaptar a aplicação ao modelo novo e executar a transição em janela coordenada, sem antecipar a contração.
 
@@ -114,10 +114,17 @@ Legenda: **Concluída** = entregue e validada no escopo da fase; **Não iniciada
 - `services/sessionDashboard.js`, fábrica `createDashboard`, rotas testáveis, `public/js/prumo-session.js`, partials condicionais e CSS aditivo; `FEATURES.multiSessionWorkouts` permanece `false`.
 - Critério de saída: `npm test` com **120 testes** passando, legado validado por GET com o flag desligado e nenhuma escrita/migration executada. **Atingido.**
 
-**5A.2.2 — Transição coordenada e ativação (pendente de autorização)**
+**5A.2.2A — Ensaio isolado da transição (concluída em 08/12/2026)**
+1. Backup novo do schema `treino` verificado e restaurado **somente** em `treino_transition_test`.
+2. `transition/1001`–`1003` executadas no schema isolado; `2001` mantida pendente; backfill/constraints validados.
+3. Integração real com MySQL/API Go, concorrência real e navegador (Chrome/CDP) executadas; quatro bugs corrigidos.
+4. Schema principal, flag, `.env`, Docker e app da porta 3000 intocados; schema isolado preservado para revisão.
+5. Critério de saída: ensaio reproduzível e documentado, sem qualquer escrita/migration em `treino`. **Atingido.**
+
+**5A.2.2B — Transição definitiva e ativação (pendente de autorização)**
 1. Checkpoint do código, branch correta e parada dos escritores antigos.
-2. Backup novo verificado; identificar registros legados de teste e limpar apenas os confirmados, preservando o usuário.
-3. Aplicar `transition/1001`–`1003` com `--confirm-transition` e validar o schema.
+2. Backup novo verificado do schema principal; identificar registros legados de teste e limpar apenas os confirmados, preservando o usuário.
+3. Aplicar `transition/1001`–`1003` no schema `treino` com `--confirm-transition` e validar o schema.
 4. Ligar o flag (**depois** de 1001–1003, **antes** de 2001), exercitar leitura/escrita/concorrência reais e validar a interface nos temas/dispositivos.
 5. Definir recuperação conjunta schema+dados+código (voltar o flag a `false` não é rollback seguro).
 6. Critério de saída: aplicação nova e schema de transição consistentes, sem escritores antigos. A contração `2001` permanece na 5C; `workoutStore.js` só é aposentado após a UI cobrir todos os fluxos.

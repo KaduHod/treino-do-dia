@@ -507,7 +507,8 @@
       const requestParams = new URLSearchParams({ group, search, date });
       if (workout) requestParams.set('workout', String(workout));
 
-      const visibleParams = new URLSearchParams({ date, search });
+      const visibleParams = new URLSearchParams({ date });
+      if (search) visibleParams.set('search', search);
       if (group) visibleParams.set('group', group);
       replaceVisibleUrl(`/library?${visibleParams.toString()}`, { group, search, date });
       setGroupFilterActive(group);
@@ -594,7 +595,8 @@
       // empilhar uma nova. A sessão não é persistida na URL visível.
       const search = document.querySelector('#filter-form [name="search"]')?.value || '';
       const date = currentDate();
-      const visibleParams = new URLSearchParams({ date, search });
+      const visibleParams = new URLSearchParams({ date });
+      if (search) visibleParams.set('search', search);
       if (group) visibleParams.set('group', group);
       replaceVisibleUrl(`/library?${visibleParams.toString()}`, { search, group, date });
     }
@@ -753,9 +755,14 @@
   syncDateInput();
   syncTheme();
   syncCalendar();
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', restoreInitialSelection, { once: true });
-  } else {
+  // Scripts `defer` executam antes do DOMContentLoaded, quando o HTMX ainda
+  // não processou os formulários ocultos. Disparar a restauração ali fazia
+  // `htmx.trigger(form,'submit')` virar no-op (sem GET /day e sem seleção,
+  // apesar da preferência válida). O listener do HTMX é registrado antes do
+  // nosso, portanto DOMContentLoaded garante o processamento dos atributos.
+  if (document.readyState === 'complete') {
     restoreInitialSelection();
+  } else {
+    document.addEventListener('DOMContentLoaded', restoreInitialSelection, { once: true });
   }
 })();

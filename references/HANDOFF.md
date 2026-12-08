@@ -4,7 +4,7 @@
 > `references/AGENTS.md` (regras permanentes), `references/ROADMAP.md` (fases 00–10)
 > e `references/DECISIONS.md` (decisões aprovadas).
 >
-> Atualizado em: 06/12/2026 · Checkpoint pós-5A.2.1 (UI multi-sessão implementada, inativa) · Branch: `redesign/prumo-v46` · HEAD: `229fd61 checkpoint deepseek`
+> Atualizado em: 08/12/2026 (UTC) · Checkpoint pós-5A.2.2A (ensaio isolado da transição concluído; schema `treino` intacto) · Branch: `redesign/prumo-v46` · HEAD: `229fd61 checkpoint deepseek`
 
 ## 1. Estado atual
 
@@ -14,8 +14,8 @@
 | Fases 1–3 (design system, shell/layout global, redesign das telas existentes) | Concluídas no escopo visual/estrutural acordado; a validação funcional completa dos fluxos de escrita continua pendente. Código e documentos no commit `229fd61` |
 | Fase 4A — Modelagem MySQL, migrations e runner | **Concluída** (arquivos revisados e validados estaticamente) |
 | Fase 4B — Backup + expansão e validação estrutural | **Concluída em 06/12/2026**: backups pré e pós-expansão verificados, `expansion/0001`–`0002` aplicadas, schema e app validados; transição/contração não executadas |
-| Fase 5A — Serviços/rotas + integração + transição | **5A.1 concluída e revisada** (serviços/rotas inativos, 74 testes); **5A.2.1 concluída e revisada em 06/12/2026** (interface multi-sessão implementada e inativa, 140 testes); **5A.2.2 (transição 1001–1003 + flag + validação real) pendente** de autorização |
-| Fase 5B — Execução de treino e séries individuais | **Não iniciada** (depende da 5A.2.2) |
+| Fase 5A — Serviços/rotas + integração + transição | **5A.1 concluída e revisada** (serviços/rotas inativos, 74 testes); **5A.2.1 concluída e revisada em 06/12/2026** (interface multi-sessão implementada e inativa); **5A.2.2A concluída em 08/12/2026** (ensaio real e isolado em `treino_transition_test`; schema `treino` intacto); **5A.2.2B (transição definitiva + flag) pendente de autorização** |
+| Fase 5B — Execução de treino e séries individuais | **Não iniciada** (depende da 5A.2.2B) |
 | Fase 5C — Contração | **Não iniciada** (depende da 5B validada, backup e autorização) |
 | Schema atual (banco em uso) | MySQL 8.4.13 com 11 tabelas (3 legadas + 8 da expansão, incluindo `schema_migrations`); expansão aplicada e dados legados preservados |
 | Schema definitivo (instalação limpa) | Escrito em `db/init/01-schema.sql` para uso futuro; incompatível com o código da Fase 3 |
@@ -103,7 +103,7 @@ Implementada apenas a **camada de serviços + rotas REST/HTMX** do modelo multi-
 - **Fuso (UTC efetivo):** leitura real do servidor confirmou `@@session.time_zone = +00:00`, `@@global.time_zone = +00:00`, `@@system_time_zone = UTC` e `NOW(3) = UTC_TIMESTAMP(3)`. `services/db.js` exporta `CONNECTION_OPTIONS` (`timezone: 'Z'`, `dateStrings: true`, `utf8mb4`) usado pelo pool; o runner de migrations usa as mesmas opções (teste de regressão em `test/dbConfig.test.js`). `workout_date` permanece DATE local do usuário.
 - **Contrato da API e integração HTMX:** campos em camelCase, alinhados a `references/PHASE-5A-UI-PROPOSAL.md` — `POST /api/workouts` `{ date, name?, notes? }` (ou `{ date, exerciseId }` no primeiro treino); `PATCH /api/workouts/:id` `{ name?, notes?, status? }`; `POST /api/workouts/:id/entries` `{ exerciseId, notes? }`; `PATCH /api/entries/:id` `{ notes? }`; `PATCH /api/sets/:id` com campos parciais. Requisições com `HX-Request: true` recebem o mesmo JSON + `HX-Reswap: none` (o JSON **não** é injetado no DOM) e `HX-Trigger: prumo:session` com `{ action, date, sessionId?, entryId?, setId? }`. A `date` é a identidade REAL da sessão/entrada/série retornada pelo serviço, não a URL visível; a UI planeja refresh/persistência por essa origem. `GET` não emite evento de mutação.
 - **Dia vazio e concorrência:** `entryService.createSessionWithEntry` revalida, **após o lock do usuário e dentro da transação**, que o dia continua vazio. Se outra requisição criou a primeira sessão, responde **409 `FIRST_SESSION_ALREADY_EXISTS`** sem criar sessão nem anexar o exercício. `sessionService.createSession` também checa o dia após o lock e recusa sessão avulsa em dia vazio com **409 `FIRST_SESSION_REQUIRED`** (adicional só pode nascer vazia quando já existe a primeira).
-- **Testes:** suíte `node:test` em `test/` (duplos de banco, sem conexão real): **74 no checkpoint da 5A.1** (120 após a 5A.2.1; **140 após a revisão técnica da 5A.2.1**), todos passando (`npm test`). Cobrem, além dos itens anteriores: concorrência simulada de duas primeiras sessões, bloqueio de sessão avulsa em dia vazio, evento atrasado após troca de data/sessão, fallback de sessão excluída, preservação de filtros, histórico sem pushes redundantes, falha de restauração/localStorage indisponível e integração efetiva do coordenador ao `beforeSwap`. São **unitários/com dublês**; integração real (MySQL + API Go + concorrência real + navegador) continua pendente para a **5A.2.2**/5B.
+- **Testes:** suíte `node:test` em `test/` (duplos de banco, sem conexão real): **74 no checkpoint da 5A.1**, **140 após a revisão da 5A.2.1** e **142 após a 5A.2.2A** (`npm test` → 141 passando + 1 integração real gated; `PRUMO_TRANSITION_TEST=1` executa o teste no schema isolado). Cobrem concorrência simulada, primeiro treino atômico, evento atrasado, filtros/histórico, restauração e classificação 404 do catálogo. O ensaio 5A.2.2A acrescentou MySQL/API Go/browser reais somente em `treino_transition_test`; ver §1.8.
 - **Fora de escopo nesta subfase:** migrations de transição (1001–1003), UI (seleção/criação de sessão, contagem de concluídas, associação com a Library), timers/pausa (5B) e contração (5C). Nenhuma execução concorrente real contra o banco foi feita.
 
 ### 1.7 Fase 5A.2.1 — integração da interface multi-sessão (inativa)
@@ -159,7 +159,7 @@ ativo e foi validado por GET.
 - **CSS:** bloco aditivo ao final de `public/css/prumo.css` para seletor, diálogo, aviso, cards e
   lista de séries, usando os tokens V46, temas claro/escuro e ajustes mobile. Nenhum componente
   aprovado foi redesenhado.
-- **Testes:** `npm test` → **140 testes, 140 passando**. Novos: seleção/fallback/aviso, dashboard
+- **Testes no checkpoint 5A.2.1:** `npm test` → **140 testes, 140 passando**. Novos: seleção/fallback/aviso, dashboard
   legado × multi (legado nunca chamado com flag ativo), `createSessionWithEntry` (catálogo antes da
   transação, rollback sem commit, 404/502, status, concorrência de duas primeiras sessões),
   bloqueio de sessão avulsa em dia vazio, contrato das rotas `/api` via Express/fetch com dublês,
@@ -190,11 +190,59 @@ ativo e foi validado por GET.
      ausência de entradas redundantes em trocas de sessão, busca ou filtro.
   7. Repetir em tema claro/escuro e viewport mobile; verificar teclado do tablist e diálogos
      relacionados (criação/registro não podem fechar por evento de outra data/sessão).
-- **Próximo passo:** **5A.2.2**, somente com autorização explícita (checkpoint, parada de
-  escritores, backup verificado, limpeza apenas de registros de teste confirmados, `1001`–`1003`,
-  validação estrutural, flag, testes reais de leitura/escrita/concorrência, UI e recuperação
-  conjunta schema+dados+código). Voltar o flag para `false` após a transição **não** é rollback
-  seguro.
+- **Próximo passo:** **5A.2.2B**, somente com autorização explícita (checkpoint, parada de
+  escritores, backup novo do schema principal, limpeza apenas de registros de teste confirmados,
+  `1001`–`1003` no schema `treino`, validação estrutural, flag, testes reais e recuperação conjunta
+  schema+dados+código). Voltar o flag para `false` após a transição **não** é rollback seguro.
+
+### 1.8 Fase 5A.2.2A — ensaio isolado da transição (concluído)
+
+O ensaio executou a transição real **somente** em `treino_transition_test`, usando uma cópia
+temporária do código em `/tmp/prumo-5a22a-app` (flag ativa apenas nessa cópia, porta 3105) e o
+MySQL/API Go reais. O schema `treino`, a flag principal e a aplicação da porta 3000 não foram
+alterados.
+
+- **Isolamento:** `treino_transition_test` não existia; dump sem `USE`/`CREATE DATABASE`/referência
+  qualificada a `treino`; usuário MySQL temporário restrito ao schema de teste; `SELECT DATABASE()`
+  confirmado antes de restaurar e em cada processo de teste; credenciais do `.env` não foram
+  modificadas nem expostas. A credencial temporária foi removida após o ensaio; o schema de teste
+  foi preservado para revisão.
+- **Backup:** `/home/carlos/backups/prumo/treino-transition-test-20261208T000223Z.sql` (21.486 bytes,
+  modo `600`, SHA-256 `caa70c824f7aac1c1e143c3a078a4f31908b0b53f1a44f87682149754c9020a2`), com 11
+  `CREATE TABLE` e 4 `INSERT`. Os backups anteriores foram preservados.
+- **Restauração:** estrutura, índices, CHECKs, FKs, contagens `1/1/3/0/2` e `CHECKSUM TABLE` do dump
+  idênticos à origem; a sessão legada de teste `workout_id=4` foi registrada e removida somente após
+  a validação do backfill, preservando o usuário.
+- **Migrations:** `1001_transition_backfill_positions`, `1002_transition_seed_preferences` e
+  `1003_transition_identity_constraints` aplicadas com `--confirm-transition`; `2001` permanece
+  pendente. Backfill `1,2,3`, `position NOT NULL`, unicidade tripla, `active_user_id` VIRTUAL,
+  preferências padrão e colunas legadas `reps`/`weight_kg`/`done` preservadas.
+- **Integração real:** 22 cenários no MySQL/API Go (sessão atômica, múltiplas sessões, nomes,
+  sequências, entrada repetida por `exerciseId`, remoção por `entryId`, sessões vazias, séries
+  planejadas/realizadas, carga `0` × `NULL`, PATCH parcial, conclusão/desmarcação, métricas,
+  isolamento por segundo usuário e erros 400/404/409/422/502/503).
+- **Concorrência real:** primeira sessão concorrente (1×201 + 1×409), sessões adicionais,
+  `position`, `set_number`, ausência de órfãos/duplicatas e unicidade da sessão ativa garantida pelo
+  banco. O ensaio revelou e corrigiu o `MAX(set_number)+1` sob `REPEATABLE READ` (`FOR UPDATE`).
+- **Bugs reais corrigidos na 5A.2.2A:** (a) resposta 200 da API Go com `id=0` era classificada como
+  502 em vez de 404; (b) `MAX(set_number)+1` concorrente usava snapshot antigo; (c) a restauração
+  inicial rodava antes de o HTMX processar `#session-refresh`, fazendo `htmx.trigger` virar no-op;
+  (d) a Biblioteca não tinha `.prumo-library-count`, impedindo `replaceState` de busca/grupo.
+- **Navegador:** 16 verificações em Chrome headless/CDP, 10 screenshots em
+  `/home/carlos/backups/prumo/5a22a-screenshots/` (desktop 1440, tablet 768, mobile 390; temas
+  claro/escuro/sistema), criação/autosseleção/persistência, filtros, navegação, `applyPendingNavigation`
+  com navegação atrasada/falha e recuperação da restauração. Sem JSON visível, overflow indevido ou
+  erro de console no estado final. `applyPendingNavigation` foi exercitado no navegador real.
+- **Regressão:** `npm test` → **142 testes (141 passando + 1 skip gated)**;
+  `PRUMO_TRANSITION_TEST=1 node --env-file=.env --test test/transitionIntegration.test.js` → 1
+  passando no schema isolado.
+- **Schema principal:** antes/depois sem diferença estrutural; 11 tabelas, contagens `1/1/3/0/2`,
+  checksums idênticos e somente `0001`/`0002` em `schema_migrations`. Flag principal `false`; app da
+  porta 3000 operacional. Nenhum commit/merge/push foi realizado.
+
+**5A.2.2B (pendente):** repetir o procedimento com autorização explícita sobre `treino`, parar
+escritores, gerar/verificar novo backup, executar `1001`–`1003`, ligar o flag na aplicação principal,
+validar e definir recuperação conjunta. Não executar `2001`.
 
 ## 2. Arquitetura e serviços
 
@@ -356,7 +404,7 @@ Base configurável por `EXERCISES_API_URL` (dev: mock; produção prevista: `htt
 | `data/workouts.json` | JSON legado (não usado pelo app atual) |
 | `references/AGENTS.md` | Regras permanentes e sequência macro de migração |
 | `references/PHASE-5A-UI-PROPOSAL.md` | Proposta/registro da UI 5A.2.1: decisões D29–D35, seletor, criação, primeiro treino atômico, persistência localStorage, contrato JSON/HX-Trigger, componentes, limites e checklist 5A.2.2 |
-| `test/` | Suíte `node:test` (regras, gate, locks, erros MySQL, configuração UTC, serviços, dashboard, contrato `/api`, renderização EJS e cliente); `npm test` — **140 testes unitários** |
+| `test/` | Suíte `node:test` (regras, gate, locks, erros MySQL, configuração UTC, serviços, dashboard, contrato `/api`, renderização EJS e cliente); `npm test` — **142 testes (141 passando + 1 integração gated)**; `test/transitionIntegration.test.js` só roda no schema isolado com `PRUMO_TRANSITION_TEST=1` |
 | `references/Prumo-prototipo-v46.html` | Fonte de verdade visual |
 | `references/Prumo_Estudo_UI_UX_V46.pdf` | Estudo de produto/UX |
 | `references/assets/`, `references/fonts/` | Assets e fontes originais (não alterar) |
@@ -535,13 +583,18 @@ Smoke test manual mínimo:
 - `sessionDashboard`, `createSessionWithEntry`, fábrica de rotas, partials condicionais, `prumo-session.js`, refresh com `hx-sync` e CSS aditivo; `npm test` → **140 testes passando** após a revisão técnica. Nenhuma escrita real, migration ou flag ligado.
 - A UI depende de `sequence_in_day`, `position` e séries reais; por isso **não roda** antes de `1001`–`1003`.
 
-*5A.2.2 (pendente — exige autorização explícita)*
+*5A.2.2A (concluída em 08/12/2026, isolada)*
+- Ensaio completo em `treino_transition_test`: backup novo verificado, restauração exata, `1001`–`1003`, integração MySQL/API Go, concorrência real e Chrome/CDP; `2001` não executada.
+- Quatro bugs reais corrigidos (404 de catálogo, `set_number` concorrente, timing da restauração e contador da Biblioteca). Detalhes/evidências em §1.8.
+- Schema `treino`, flag principal, `.env`, Docker e app da porta 3000 intocados; schema isolado preservado.
+
+*5A.2.2B (pendente — exige autorização explícita)*
 Checklist técnico (não executar sem autorização):
 1. Checkpoint do código e confirmação da branch.
 2. Parar escritores antigos e identificar registros legados de teste.
-3. Backup novo e verificado; preservar os backups anteriores.
+3. Backup novo do schema `treino` e verificação; preservar os backups anteriores.
 4. Limpar **somente** registros de teste confirmados, preservando o usuário existente.
-5. Executar `transition/1001`–`1003` na ordem, com `--confirm-transition`.
+5. Executar `transition/1001`–`1003` na ordem, com `--confirm-transition`, no schema principal.
 6. Validar schema (colunas, índices, FKs, CHECKs, `position NOT NULL` e unicidades).
 7. Ligar `FEATURES.multiSessionWorkouts = true` em mudança revisada.
 8. Testar leitura/escrita reais, concorrência, primeiro treino, sessões adicionais e Biblioteca.

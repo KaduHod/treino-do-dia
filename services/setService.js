@@ -119,10 +119,15 @@ export function createSetService({
 
         let setNumber = requestedNumber;
         if (setNumber === null) {
+          // `FOR UPDATE` força leitura ATUAL (current read). Sem ele, a leitura
+          // simples usa o snapshot REPEATABLE READ criado antes dos locks
+          // (`findEntryLocation`) e duas requisições concorrentes calculariam o
+          // mesmo MAX, fazendo a segunda falhar com 1062 em vez de gerar N+1.
           const [numberRows] = await connection.execute(
             `SELECT COALESCE(MAX(set_number), 0) + 1 AS next_number
                FROM workout_sets
-              WHERE workout_entry_id = ?`,
+              WHERE workout_entry_id = ?
+              FOR UPDATE`,
             [id],
           );
           setNumber = ensureGeneratedNumber(Number(numberRows[0]?.next_number ?? 1), {
