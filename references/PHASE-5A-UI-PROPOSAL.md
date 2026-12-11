@@ -1,11 +1,10 @@
-# Fase 5A.2.1 — Integração de interface multi-sessão (implementada, inativa)
+# Fase 5A — UI multi-sessão: implementação, ensaio e ativação
 
-**Status:** 5A.2.1 concluída e revisada em 06/12/2026, **sem migrations e com
-`FEATURES.multiSessionWorkouts = false`**; **5A.2.2A** (ensaio isolado) concluída em 08/12/2026.
-As partials novas só são renderizadas quando `view.multiSession` é verdadeiro (flag ligado em
-`lib/features.js`). Com o flag desligado o HTML continua idêntico ao caminho legado: sem seletor,
-sem diálogo, sem `/api` e com os mesmos endpoints por data/exercise_id. A transição definitiva e a
-ativação no schema `treino` pertencem à **5A.2.2B**, ainda não autorizada.
+**Status:** 5A.2.1 concluída em 06/12/2026, 5A.2.2A (ensaio isolado) e **5A.2.2B** (transição
+definitiva + ativação) concluídas em 08/12/2026. `FEATURES.multiSessionWorkouts = true`; a
+aplicação principal usa `/api`, e o caminho legado ficou desmontado (`/workouts` → 404). O schema
+`treino` tem `1001`–`1003` aplicadas e `2001` pendente (5C). As partials continuam condicionais a
+`view.multiSession`, mas esse valor agora é verdadeiro no app principal.
 
 ## 1. Decisões aprovadas (substituem as propostas anteriores)
 
@@ -125,7 +124,8 @@ ativação no schema `treino` pertencem à **5A.2.2B**, ainda não autorizada.
 - Cronômetro, execução de séries, início/pausa/finalização, rotinas, favoritos, metas, conquistas,
   evolução e autenticação continuam fora do escopo.
 - Nenhuma sessão é finalizada artificialmente para demonstrar o aviso D34.
-- O novo caminho **não foi validado contra o MySQL/API Go reais**; isso é 5A.2.2/5B.
+- Naquela subfase o novo caminho ainda não havia sido validado contra o MySQL/API Go reais; isso foi
+  feito na 5A.2.2A (isolado) e na 5A.2.2B (schema principal).
 
 ## 7. 5A.2.2A — ensaio isolado (concluído em 08/12/2026)
 
@@ -139,23 +139,34 @@ ativação no schema `treino` pertencem à **5A.2.2B**, ainda não autorizada.
 - Schema `treino`, flag principal, `.env`, Docker e app da porta 3000 intocados; schema isolado
   preservado. Evidências em `HANDOFF.md` §1.8.
 
-## 8. 5A.2.2B — critérios da ativação definitiva (não executados)
+## 8. 5A.2.2B — ativação definitiva (executada em 08/12/2026)
 
-1. Checkpoint do código e branch correta.
-2. Interromper escritores legados.
-3. Backup novo do schema `treino` e verificado.
-4. Identificar registros legados de teste e limpar **somente** os confirmados, preservando o usuário.
-5. Executar `transition/1001`–`1003` na ordem com `--confirm-transition` no schema principal.
-6. Validar schema (colunas, índices, FKs, CHECKs, `position NOT NULL`, unicidades).
-7. Ligar `FEATURES.multiSessionWorkouts` em mudança revisada.
-8. Testar leitura/escrita reais, concorrência, Biblioteca e interface em claro/escuro/mobile.
-9. Definir recuperação conjunta (schema + dados + versão de código); voltar o flag para `false`
-   **não** é rollback seguro depois da transição.
-10. Manter `2001` para a 5C.
+1. Branch/checkpoint confirmados; escritores (`npm run dev` e porta 3000) parados; MySQL/API Go
+   mantidos.
+2. Backup `treino-pre-transition-20261208T004211Z.sql` (21.486 bytes, `600`, SHA-256
+   `c679623a…a4f2a38`) verificado.
+3. Fixture legado `workout_id=4`/entradas `4–6` removido em transação; usuário preservado.
+4. `transition/1001`–`1003` aplicadas com `--confirm-transition`; `2001` pendente.
+5. Estrutura validada: 11 tabelas, 5 migrations, `position NOT NULL`, unicidades, VIRTUAL,
+   CHECKs/FKs, preferências e colunas legadas.
+6. `FEATURES.multiSessionWorkouts = true`; app reiniciada com `npm start` (sem watcher).
+7. MySQL/API Go/browser reais: primeiro treino, sessão adicional, nome opcional, autosseleção,
+   múltiplas sessões, exercício repetido, remoção por `entryId`, sessão vazia, localStorage,
+   busca/filtro e bloqueio legado; fixtures `7–9` removidos.
+8. Chrome/CDP em 1440/768/390/360, temas claro/escuro/sistema; sem overflow/JSON bruto/erro de
+   console. Screenshots em `/home/carlos/backups/prumo/5a22b-screenshots/`.
+9. Recuperação documentada em `references/DATABASE.md` §9.4; voltar só o flag a `false` não é
+   rollback seguro.
+10. `2001` mantida para a 5C.
 
-**Testes após a 5A.2.2A:** `npm test` → **142 testes (141 passando + 1 integração gated)**; o teste
-gated roda no schema isolado com `PRUMO_TRANSITION_TEST=1`. A suíte cobre serviços, dashboard,
-contrato de rotas com dublês, renderização EJS, helpers de cliente, concorrência simulada, eventos
-atrasados, filtros, histórico e restauração. A validação real de MySQL/API Go/concorrência/browser
-ficou restrita a `treino_transition_test`; repetir no schema principal é critério da 5A.2.2B.
+**Ícones:** Antebraço, Core e Pescoço substituídos por SVGs anatômicos simplificados em
+`lib/muscleIcons.js` e `views/partials/muscle-icon.ejs`, no mesmo `viewBox 0 0 24 24`,
+`stroke-width 1.7`, `currentColor` e `muscle-fill`; comparativos claro/escuro na pasta de capturas.
+
+**Testes após a 5A.2.2B:** `npm test` → **143 testes (142 passando + 1 integração gated)**; o teste
+gated passou separado no schema isolado com `PRUMO_TRANSITION_TEST=1` e
+`MYSQL_DATABASE=treino_transition_test`. A suíte cobre serviços, dashboard, contrato de rotas com
+dublês, renderização EJS, helpers de cliente, concorrência simulada, eventos atrasados, filtros,
+histórico, restauração e os três SVGs novos. A validação real de MySQL/API Go/browser foi concluída
+no schema principal; concorrência extensiva permanece no ambiente isolado.
 

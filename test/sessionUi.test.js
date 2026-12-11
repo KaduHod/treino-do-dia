@@ -4,7 +4,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ejs from 'ejs';
 
-import { muscleIconGroup } from '../lib/muscleIcons.js';
+import {
+  muscleIconGroup,
+  muscleIconInventory,
+  muscleIconMarkup,
+  primaryMuscleGroupName,
+} from '../lib/muscleIcons.js';
+import { buildPageLocals } from '../routes/pages.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const formatNumber = (value) => String(Number(value) || 0);
@@ -15,6 +21,7 @@ function render(partial, data = {}) {
     formatNumber,
     roleLabel,
     muscleIconGroup,
+    primaryMuscleGroupName,
     ...data,
   });
 }
@@ -79,6 +86,54 @@ function multiView(overrides = {}) {
 }
 
 const MULTI_ENTRY = multiView().entries[0];
+
+test('antebraço, core e pescoço usam SVGs anatômicos no mesmo grid dos demais ícones', async () => {
+  const expected = {
+    Antebraço: /M9\.2 21Q9\.4 17\.2 9\.3 13\.8/,
+    Core: /M8\.2 2\.8 12 4\.2l3\.8-1\.4/,
+    Pescoço: /<circle cx="12" cy="4\.4" r="2\.8"/,
+  };
+
+  for (const [group, signature] of Object.entries(expected)) {
+    for (const svg of [muscleIconMarkup(group), await render('muscle-icon.ejs', { group })]) {
+      assert.match(svg, /viewBox="0 0 24 24"/);
+      assert.match(svg, /fill="none" stroke="currentColor" stroke-width="1\.7"/);
+      assert.match(svg, /class="muscle-fill"/);
+      assert.match(svg, signature);
+    }
+  }
+
+  // A34 (5B.1): mão fechada com punho — dedos são traços sobre a palma e o
+  // polegar sai da lateral esquerda do punho.
+  assert.match(muscleIconMarkup('Antebraço'), /M12 7\.7V2\.2/);
+  assert.match(muscleIconMarkup('Antebraço'), /M8\.2 11 5\.4 8\.8/);
+
+  assert.doesNotMatch(muscleIconMarkup('Antebraço'), /M9 2\.2v2\.8M11 1\.8v3\.2/);
+  assert.doesNotMatch(muscleIconMarkup('Antebraço'), /M13\.6 3\.4/);
+  assert.doesNotMatch(muscleIconMarkup('Core'), /<rect x="7\.6"/);
+  assert.doesNotMatch(muscleIconMarkup('Pescoço'), /M14\.8 4\.4/);
+});
+
+test('partial muscle-icon.ejs repete exatamente o desenho de lib/muscleIcons.js', async () => {
+  // O EJS é renderizado em modo HTML e fecha as tags (`<path ...></path>`),
+  // enquanto a lib devolve strings auto-fechadas (`<path .../>`). A comparação
+  // ignora apenas essa diferença de serialização.
+  const inner = (svg) => svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>'))
+    .replace(/<\/(?:path|circle)>/g, '')
+    .replace(/\/>/g, '>')
+    .replace(/\s+/g, ' ')
+    .replace(/>\s+</g, '><')
+    .trim();
+
+  for (const { name } of muscleIconInventory) {
+    const group = name === 'Todos/neutro' ? 'Inexistente' : name;
+    assert.equal(
+      inner(await render('muscle-icon.ejs', { group })),
+      inner(muscleIconMarkup(group)),
+      `ícone divergente entre partial e lib: ${group}`,
+    );
+  }
+});
 
 test('seletor lista sessões reais, nome automático, status e navegação HTMX', async () => {
   const html = await render('day-sessions.ejs', { view: multiView() });
@@ -205,6 +260,27 @@ test('registro multi-sessão é somente leitura e não aponta para rota legada',
   assert.doesNotMatch(html, /hx-patch="\/workouts/);
 });
 
+test('estruturas envolvidas numeram com dois dígitos e nunca geram 010/011/012', async () => {
+  const mappings = Array.from({ length: 12 }, () => ({
+    muscle_group: 'Peitoral',
+    muscle_portion: 'Porção esternal',
+    joint: 'Ombro',
+    movement: 'Flexão horizontal',
+    role: 'Agonista',
+  }));
+  const html = await render('exercise-detail.ejs', {
+    view: multiView({ registeredIds: new Set() }),
+    exercise: { ...EXERCISE, mappings },
+    entry: MULTI_ENTRY,
+    registered: false,
+    onLibrary: true,
+  });
+
+  const numbers = [...html.matchAll(/<span>(\d+)<\/span>/g)].map((match) => match[1]);
+  assert.deepEqual(numbers, ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']);
+  assert.doesNotMatch(html, /<span>0\d{2}<\/span>/);
+});
+
 test('detalhe multi-sessão mostra séries derivadas e adiciona em /api', async () => {
   const html = await render('exercise-detail.ejs', {
     view: multiView({ registeredIds: new Set() }),
@@ -236,6 +312,7 @@ function renderTemplate(relative, data = {}) {
     formatNumber,
     roleLabel,
     muscleIconGroup,
+    primaryMuscleGroupName,
     ...data,
   });
 }
@@ -318,5 +395,116 @@ test('shell carrega o módulo de preferência antes do app.js', async () => {
   assert.match(html, /\/js\/prumo-session\.js/);
   assert.ok(html.indexOf('/js/prumo-session.js') < html.indexOf('/js/app.js'));
   assert.match(html, /data-nav-link="training"/);
+});
+
+
+// ---- Biblioteca: ícone do grupo principal (correção 5B.1) ----------------
+
+const COSTAS_PATH = /m8\.1 8\.5 3\.1 1\.7v5\.7l-2\.7-2\.2/;
+const BICEPS_PATH = /M4 18c1\.3-2 2-4 2\.2-6\.4/;
+
+test('primaryMuscleGroupName prefere primaryGroup mesmo fora de ordem em groups', () => {
+  assert.equal(primaryMuscleGroupName({ primaryGroup: 'Costas', groups: ['Bíceps', 'Costas'] }), 'Costas');
+  assert.equal(primaryMuscleGroupName({ primaryGroup: 'Bíceps', groups: ['Costas'] }), 'Bíceps');
+});
+
+test('primaryMuscleGroupName cai para o primeiro grupo MAPEÁVEL, nunca para um sem ícone', () => {
+  assert.equal(primaryMuscleGroupName({ primaryGroup: 'Cardio', groups: ['Cardio', 'Quadríceps'] }), 'Quadríceps');
+  assert.equal(primaryMuscleGroupName({ primaryGroup: null, groups: ['Sem ícone', 'Deltoide'] }), 'Deltoide');
+  assert.equal(primaryMuscleGroupName({ groups: ['Quadríceps'] }), 'Quadríceps');
+});
+
+test('primaryMuscleGroupName devolve vazio quando nada é mapeável', () => {
+  assert.equal(primaryMuscleGroupName({}), '');
+  assert.equal(primaryMuscleGroupName({ primaryGroup: '   ', groups: [] }), '');
+  assert.equal(primaryMuscleGroupName({ primaryGroup: 'Cardio', groups: ['Cardio'] }), '');
+  assert.equal(primaryMuscleGroupName({ primaryGroup: 'Costas', groups: 'Costas' }), 'Costas');
+  assert.equal(primaryMuscleGroupName(null), '');
+});
+
+test('linha da Biblioteca desenha o ícone do grupo principal, não o de groups[0]', async () => {
+  const exercise = {
+    ...EXERCISE,
+    id: 21,
+    name: 'Remada curvada',
+    primaryGroup: 'Costas',
+    groups: ['Bíceps', 'Costas'],
+  };
+
+  const html = await render('library-exercise-row.ejs', {
+    view: multiView({ registeredIds: new Set() }),
+    exercise,
+  });
+
+  assert.match(html, COSTAS_PATH);
+  assert.doesNotMatch(html, BICEPS_PATH);
+  assert.match(html, /<small>Costas<\/small>/);
+});
+
+test('card do dia usa o ícone principal e preserva os grupos secundários no texto', async () => {
+  const html = await render('day-exercise-card.ejs', {
+    view: multiView(),
+    entry: { ...MULTI_ENTRY, primaryGroup: 'Quadríceps', groups: ['Peitoral', 'Quadríceps'] },
+  });
+
+  assert.match(html, /<path d="M7 3h10l1\.5 6/);
+  assert.doesNotMatch(html, /M8 8\.7c1\.4\.2 2\.5\.8 3\.2 1\.8/);
+  assert.match(html, /<p>Peitoral · Quadríceps<\/p>/);
+});
+
+test('painel do dia e item de exercício seguem a mesma regra de ícone', async () => {
+  const entry = { ...MULTI_ENTRY, primaryGroup: 'Quadríceps', groups: ['Peitoral', 'Quadríceps'] };
+  const panel = await render('day-panel.ejs', {
+    view: multiView({ entries: [entry] }),
+  });
+  assert.match(panel, /<path d="M7 3h10l1\.5 6/);
+
+  const item = await render('exercise-item.ejs', {
+    view: multiView(),
+    exercise: { ...EXERCISE, primaryGroup: 'Costas', groups: ['Bíceps', 'Costas'] },
+  });
+  assert.match(item, COSTAS_PATH);
+  // Os chips continuam listando TODOS os grupos, com o ícone de cada um.
+  assert.match(item, /<span>\s*<svg[\s\S]*?<\/svg>Bíceps<\/span>/);
+  assert.match(item, /<span>\s*<svg[\s\S]*?<\/svg>Costas<\/span>/);
+});
+
+/**
+ * Regressão do HTTP 500 da Biblioteca (08/12/2026).
+ *
+ * A página respondia 500 com `ReferenceError: primaryMuscleGroupName is not
+ * defined` em `partials/library-exercise-row.ejs:3`: as partials passaram a
+ * chamar o helper, mas ele só existia em `app.locals` de um processo iniciado
+ * antes da mudança. Este teste renderiza a cadeia real (shell → pages/library →
+ * catalog → exercise-list → library-exercise-row) com EXATAMENTE os locals que
+ * `buildPageLocals()` entrega à view — o teste não injeta nenhum helper.
+ */
+test('Biblioteca renderiza com os locals da rota, sem helper externo (regressão do 500)', async () => {
+  const appLocals = { formatNumber, roleLabel, muscleIconGroup, primaryMuscleGroupName };
+  const page = { active: 'library', title: 'Biblioteca', template: 'pages/library' };
+  const view = multiView({
+    exercises: [{ ...EXERCISE, id: 12, primaryGroup: 'Costas', groups: ['Bíceps', 'Costas'] }],
+    groups: ['Bíceps', 'Costas'],
+    filters: { search: '', group: '' },
+  });
+
+  const locals = buildPageLocals(appLocals, page, { view });
+
+  const html = await ejs.renderFile(path.join(ROOT, 'views/pages/shell.ejs'), locals);
+
+  assert.match(html, /id="library-page"/);
+  assert.match(html, /id="exercise-list"/);
+
+  const start = html.indexOf('id="ex-12"');
+  assert.notEqual(start, -1);
+  const row = html.slice(start, html.indexOf('</article>', start));
+  // O ícone é o do grupo PRINCIPAL (Costas), não o de groups[0] (Bíceps).
+  assert.match(row, COSTAS_PATH);
+  assert.doesNotMatch(row, /M4 18c1\.3-2 2-4 2\.2-6\.4/);
+
+  // O caminho HTMX (fragmento) recebe os mesmos locals da rota.
+  const fragment = await ejs.renderFile(path.join(ROOT, 'views/pages/library.ejs'), locals);
+  assert.match(fragment, /id="ex-12"/);
+  assert.match(fragment, COSTAS_PATH);
 });
 

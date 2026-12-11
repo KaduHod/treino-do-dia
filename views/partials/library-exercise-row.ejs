@@ -1,6 +1,6 @@
 <% const multi = view.multiSession === true; const workoutId = view.selectedWorkoutId || null; const modalQuery = `date=${encodeURIComponent(view.date)}${multi && workoutId ? `&workout=${workoutId}` : ''}`; const addUrl = multi ? (workoutId ? `/api/workouts/${workoutId}/entries` : '/api/workouts') : `/workouts/${view.date}/entries`; const addValues = multi && !workoutId ? { date: view.date, exerciseId: exercise.id } : { exerciseId: exercise.id }; %>
 <article id="ex-<%= exercise.id %>" class="catalog">
-  <span class="num catalog-art" aria-hidden="true"><%- include('muscle-icon',{group:exercise.groups.find(group=>muscleIconGroup(group))||''}) %></span>
+  <span class="num catalog-art" aria-hidden="true"><%- include('muscle-icon',{group:primaryMuscleGroupName(exercise)}) %></span>
   <button type="button" class="name grow" hx-get="/exercises/<%= exercise.id %>?<%= modalQuery %>" hx-target="#exercise-modal" hx-swap="innerHTML">
     <b><%= exercise.name %></b><br /><small><%= exercise.primaryGroup||'Grupo não informado' %></small>
   </button>

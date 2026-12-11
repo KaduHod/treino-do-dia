@@ -3,7 +3,7 @@
 > Registro compacto das decisões técnicas e visuais aprovadas. As regras permanentes estão em
 > `references/AGENTS.md`; o plano, em `references/ROADMAP.md`; o estado, em `references/HANDOFF.md`.
 >
-> Atualizado em: 08/12/2026 · Checkpoint pós-5A.2.2A (ensaio isolado) · Status geral: vigente para o redesign V46
+> Atualizado em: 08/12/2026 · Checkpoint 5B.1 (motor de execução backend e ícone principal da Biblioteca) · Status geral: vigente para o redesign V46
 
 ## Índice
 
@@ -30,9 +30,9 @@
 | D19 | Favoritos, preferências 1:1 e metas calculáveis por usuário | Aprovada (Fase 4A) |
 | D20 | Timestamps em UTC e `workout_date` como dia local | Aprovada (Fase 4A) |
 | D21 | Migrations em três fases, sem execução automática | Aprovada (Fase 4A; expansão aplicada na 4B) |
-| D22 | Sequência oficial 4A/4B/5A/5B/5C/6 | Aprovada (4A/4B concluídas) |
+| D22 | Sequência oficial 4A/4B/5A/5B/5C/6 | Aprovada (4A/4B/5A concluídas) |
 | D23 | Seed pessoal não distribuível | Aprovada |
-| D24 | Ativação da camada multi-sessão por feature flag de código | Aprovada (Fase 5A.1; revisada) |
+| D24 | Ativação da camada multi-sessão por feature flag de código | Aprovada e ativada na 5A.2.2B |
 | D25 | Conclusão de entrada derivada das séries, nunca persistida | Aprovada (Fase 5A.1) |
 | D26 | Caminhos de escrita legados mutuamente exclusivos | Aprovada (revisão 5A.1) |
 | D27 | Catálogo é a fonte do snapshot de `exercise_name` | Aprovada (revisão 5A.1) |
@@ -43,7 +43,11 @@
 | D32 | Nome da sessão livre/opcional; `Treino N` é visual e derivado | Aprovada (5A.2.1) |
 | D33 | Sessão recém-criada é selecionada automaticamente | Aprovada (5A.2.1) |
 | D34 | Aviso de conclusão somente com ≥2 sessões `finished` reais | Aprovada (5A.2.1) |
-| D35 | Interface nova inativa preserva integralmente o caminho legado | Aprovada (5A.2.1) |
+| D35 | Interface nova inativa preserva integralmente o caminho legado | Aprovada (5A.2.1; superada pela ativação da 5A.2.2B) |
+| D36 | Transição definitiva e ativação coordenada no schema principal | Aprovada e executada (5A.2.2B) |
+| D37 | Execução autoritativa no servidor, com idempotência e 409 específico | Aprovada (5B.1) |
+| D38 | Ícone do exercício representa o grupo principal; chips listam todos os grupos | Aprovada (5B.1) |
+| D39 | Helpers de template entregues por contrato explícito nas rotas | Aprovada (correção do 500, 08/12/2026) |
 
 ## D01 — Portabilidade direta dos componentes da V46
 
@@ -221,7 +225,7 @@
 
 **Consequências:** a Fase 4B não implementa funcionalidades futuras; a transição não roda junto com a expansão; a contração só ocorre após validação funcional. Cada etapa exige autorização e evidências próprias.
 
-**Status em 08/12/2026:** fases 00–04B concluídas; `expansion/0001` e `0002` aplicadas e validadas. A **5A.1** (serviços/rotas) e a **5A.2.1** (UI multi-sessão) foram concluídas atrás de flag. A **5A.2.2A** executou `1001`–`1003`, integração real e concorrência **somente** em `treino_transition_test`; o schema `treino` permaneceu com `0001`/`0002` e a flag principal `false`. A **5A.2.2B** — transição definitiva, virada do flag e validação no schema principal — segue pendente de autorização.
+**Status em 08/12/2026:** fases 00–04B concluídas; `expansion/0001` e `0002` aplicadas e validadas. A **5A** foi concluída: 5A.1 (serviços/rotas), 5A.2.1 (UI), 5A.2.2A (ensaio isolado) e **5A.2.2B** (transição definitiva, flag ativa e validação real no schema `treino`). `contraction/2001` permanece pendente para a 5C, depois da 5B.
 
 ## D23 — Seed pessoal não distribuível
 
@@ -235,9 +239,9 @@
 
 **Contexto:** entre a 5A.1 e a transição `1001`–`1003` existe uma janela em que o schema tem `workout_entries.position` ainda anulável, identidades antigas ainda ativas e o código legado escrevendo por data/exercise_id.
 
-**Decisão:** a camada nova fica atrás de `FEATURES.multiSessionWorkouts` em `lib/features.js` (`false` no repositório). A ativação é uma mudança de código revisada e versionada, não uma variável de ambiente, e segue a ordem: parar escritores → backup novo → `1001`–`1003` → flag → UI da 5A.2. A contração `2001` **não** é pré-requisito da ativação; ela pertence à 5C, após a 5B validada.
+**Decisão:** a camada nova fica atrás de `FEATURES.multiSessionWorkouts` em `lib/features.js` (inicialmente `false`; ativada na 5A.2.2B). A ativação é uma mudança de código revisada e versionada, não uma variável de ambiente, e segue a ordem: parar escritores → backup novo → `1001`–`1003` → flag → UI da 5A.2. A contração `2001` **não** é pré-requisito da ativação; ela pertence à 5C, após a 5B validada.
 
-**Consequências:** com o flag desligado o comportamento é idêntico ao da Fase 4B (`/api` → 404, `/health` → 200, telas e escrita legadas inalteradas). Ligar o flag antes da transição faria a API nova escrever em `position`/identidades ainda não migradas; rodar `2001` antes do flag não traz benefício e remove colunas que o app legado ainda usa. O `.env` não alterna funcionalidades, evitando divergência entre ambientes.
+**Consequências:** com o flag desligado o comportamento é idêntico ao da Fase 4B (`/api` → 404, `/health` → 200, telas e escrita legadas inalteradas). Ligar o flag antes da transição faria a API nova escrever em `position`/identidades ainda não migradas; rodar `2001` antes do flag não traz benefício e remove colunas que o app legado ainda usa. O `.env` não alterna funcionalidades, evitando divergência entre ambientes. **Em 08/12/2026 o flag foi ativado após `1001`–`1003` e a validação estrutural; o caminho legado ficou desmontado (`/workouts` → 404).**
 
 ## D25 — Conclusão de entrada derivada das séries, nunca persistida
 
@@ -269,7 +273,7 @@
 
 **Decisão:** `createSession` cria sempre `planned`; `updateSession` aceita `name`, `notes` e `planned`↔`canceled`; status de execução → 422 com mensagem da Fase 5B. `deleteSession` recusa `finished` com 422. Nenhuma correção de registro altera timestamps de execução.
 
-**Consequências:** o banco nunca recebe sessão artificialmente finalizada/pausada/em execução nem histórico excluído por engano. A 5B substituirá a guarda por transições com timestamps reais e definirá a política de exclusão; a 5C pode então revisar `2001`.
+**Consequências:** o banco nunca recebe sessão artificialmente finalizada/pausada/em execução nem histórico excluído por engano. **Revisão 5B.1:** as transições de execução passaram a existir em endpoints dedicados (`POST /api/workouts/:id/start|pause|resume|finish`, D37); o `PATCH /api/workouts/:id` genérico **continua** recusando `in_progress`/`paused`/`finished` com 422 e mensagem que aponta para esses endpoints, porque só eles controlam os timestamps. A política de exclusão de sessão `finished` segue aberta para a 5B.2; a 5C pode então revisar `2001`.
 
 ## D29 — Seletor compacto de sessões entre calendário e rotinas
 
@@ -325,26 +329,75 @@
 
 **Decisão:** todas as partials/ações novas são condicionais a `view.multiSession` (derivado de `FEATURES.multiSessionWorkouts`). Com o flag `false`, o HTML servido continua sem seletor, sem diálogo, sem `/api` e com os mesmos endpoints por data/exercise_id; `services/dashboard.js` usa exclusivamente `workoutStore`. Com o flag `true`, nenhuma leitura/ação nova aponta para rota legada. A UI não depende da contração `2001`.
 
-**Consequências:** é possível revisar a interface antes da transição sem escrever no banco atual. O caminho novo só é exercitado por testes/renderização com duplos; a validação real ocorre após a ativação coordenada (5A.2.2).
+**Consequências:** é possível revisar a interface antes da transição sem escrever no banco atual. O caminho novo só é exercitado por testes/renderização com duplos; a validação real ocorre após a ativação coordenada (5A.2.2). **Estado em 08/12/2026:** a decisão foi superada pela ativação da 5A.2.2B; a interface e `/api` são o caminho ativo.
+
+## D36 — Transição definitiva e ativação coordenada no schema principal
+
+**Contexto:** a 5A.2.2A validou o procedimento em schema isolado, mas `treino` ainda estava no modelo de expansão, com fixture de teste e flag desligada.
+
+**Decisão:** com autorização explícita, parar os escritores, gerar e verificar backup novo, remover apenas o fixture confirmado em transação, executar `1001`–`1003` com `--confirm-transition`, validar a estrutura, ativar `multiSessionWorkouts` e testar com MySQL/API Go/navegador reais. Não executar `2001`, não resetar `AUTO_INCREMENT`, não restaurar o banco durante o procedimento e não fazer commit/merge/push.
+
+**Consequências:** o schema `treino` tem 5 migrations (`0001`–`0002`, `1001`–`1003`), a flag está ativa e o banco ficou sem fixtures (1 usuário, 0 treinos, 1 preferência). O backup pré-transição é o ponto de recuperação; voltar só o flag para `false` não é rollback seguro. A contração `2001` e a execução de séries permanecem na 5B/5C.
+
+## D37 — Execução autoritativa no servidor, com idempotência e 409 específico
+
+**Contexto:** cronômetro de treino é sensível a relógio do cliente, duplo clique e abas simultâneas. A expansão já reservava `started_at`/`paused_at`/`paused_seconds`/`duration_seconds` e a coluna VIRTUAL `active_user_id` com `UNIQUE`, mas nenhum código as usava.
+
+**Decisão:** quatro endpoints dedicados (`start`, `pause`, `resume`, `finish`) mais duas leituras (`GET /workouts/:id/execution` e `GET /execution/current`) concentram a máquina de estados em `lib/workoutExecution.js` + `services/executionService.js`. Regras: `started_at` gravado **uma vez** (`COALESCE(started_at, ?)`); `paused_at` marca só a pausa corrente; `paused_seconds` acumula pausas encerradas em `resume` e `finish`; `duration_seconds` só é calculado/persistido no `finish`; leitura sempre recalcula `now - started_at - pausas`. Repetir a ação já aplicada devolve o estado atual com `changed: false` **sem `UPDATE`**; `finish` em sessão `finished` é **422** (o tempo persistido é imutável); ação fora de ordem é 422. Concorrência segue a ordem de locks `users → workouts`; a sessão `in_progress` concorrente é detectada na transação e responde **409 `SESSION_ALREADY_ACTIVE`** com `details.activeSessionId`; 1062 → 409 `SESSION_ALREADY_ACTIVE`, 1205/1213 → 409 `CONCURRENCY_CONFLICT` (nunca 500).
+
+**Consequências:** nenhum segundo é gravado enquanto o treino roda, então fechar o navegador não pausa nem corrompe o treino, e a UI pode contar o tempo a partir dos timestamps do servidor. Duplo clique/retry de rede são seguros. O cliente nunca envia tempo, data ou status — só a ação. A interface (5B.2) fica sendo apenas apresentação dos valores devolvidos.
+
+## D38 — Ícone do exercício representa o grupo principal; chips listam todos os grupos
+
+**Contexto:** cards do dia, itens da Biblioteca e linhas do catálogo mostravam o ícone do **primeiro** grupo da lista da API, que nem sempre é o principal — e podia ser um grupo sem desenho mapeado, caindo no ícone neutro mesmo havendo grupo principal com ícone.
+
+**Decisão:** `primaryMuscleGroupName(exercise)` (em `lib/muscleIcons.js`) escolhe nesta ordem: `primaryGroup`; se ausente **ou** sem ícone mapeado, o primeiro grupo de `groups` que tenha ícone; `''` quando nada é mapeável (o partial cai no ícone neutro). Os partials de exercício/entrada usam essa função; os chips de grupo da Biblioteca continuam exibindo **todos** os grupos, cada um com seu próprio ícone, sem reordenar nem descartar grupos secundários.
+
+**Consequências:** o desenho identifica o grupo principal real do exercício, e o fallback nunca troca um principal mapeável por um secundário só porque ele vem primeiro na lista. `primaryGroup` continua vindo da API (D09/D27) e não é recalculado nem persistido no MySQL.
+
+## D39 — Helpers de template entregues por contrato explícito nas rotas
+
+**Contexto:** em 08/12/2026 a Biblioteca passou a responder **HTTP 500** com
+`ReferenceError: primaryMuscleGroupName is not defined` em
+`views/partials/library-exercise-row.ejs:3`. As partials da 5B.1 (D38) chamavam o helper,
+mas ele só chegava ao EJS por `app.locals` (`server.js`). Fora de produção o EJS relê os
+templates do disco a cada request, então um processo iniciado **antes** da mudança servia
+partials novas com `app.locals` antigo e quebrava a página inteira — `/library` tinha itens
+no catálogo, `/` não chamava o helper e continuou 200.
+
+**Decisão:** helpers de template são um contrato explícito das rotas.
+`lib/templateLocals.js` expõe `templateHelpers(appLocals)` e `routes/pages.js` exporta
+`buildPageLocals(appLocals, page, locals)`, usado por `/`, `/library`, `/day` e pelo caminho
+HTMX; `routes/exercises.js` repassa o mesmo bundle nos quatro renders de partial.
+`app.locals` continua existindo como rede de segurança, mas **não** é o único caminho.
+Nenhum helper é embrulhado em `try/catch`: helper ausente deve falhar alto, não degradar a
+página silenciosamente.
+
+**Consequências:** o contrato de render é verificável por teste — `test/sessionUi.test.js`
+renderiza a cadeia real da Biblioteca usando exatamente os locals de `buildPageLocals()`, sem
+o teste injetar helpers, e reproduz o `ReferenceError` original quando o helper é removido.
+Como EJS herda os locals do pai nos `include`, não é preciso repetir o bundle em cada
+partial; repetir na view (`shell.ejs`/`index.ejs`) criaria um `ReferenceError` em páginas que
+nem usam o helper, então essa repetição foi rejeitada.
 
 ## Pendências remanescentes (Fases 5A/5B/5C)
 
 | Tema | Pendência |
 | --- | --- |
-| Expansão | `0001`/`0002` aplicadas e validadas na 4B; nenhuma migration de transição/contração executada |
-| Backups | Manter `treino-20261206T174756Z.sql` (pré) e `treino-post-expansion-20261206T181151Z.sql` (pós); nunca restaurar sem autorização |
-| Camada nova | Serviços/rotas da 5A.1 prontos, revisados e testados; **142 testes (141 passando + 1 integração gated)** no total, porém **inativos** atrás de `FEATURES.multiSessionWorkouts = false`; escritores legados mutuamente exclusivos e sem dual-write |
-| Interface 5A.2.1 | Seletor, diálogo de criação, preferência por usuário/data, primeiro treino atômico, aviso condicional e estados multi-sessão implementados **inativos**; caminho legado preservado e validado por GET |
-| Ensaio 5A.2.2A | Backup, restauração, `1001`–`1003`, MySQL/API Go, concorrência e navegador validados **somente** em `treino_transition_test`; quatro bugs corrigidos; schema principal intocado |
-| Ativação 5A.2.2B | `transition/1001`–`1003` no schema `treino`, virada do flag, validação real no principal e procedimento de recuperação continuam pendentes de autorização explícita |
+| Expansão/transição | `0001`–`0002` e `1001`–`1003` aplicadas e validadas; `2001` pendente |
+| Backups | Manter `treino-20261206T174756Z.sql` (pré-4B), `treino-post-expansion-20261206T181151Z.sql` (pós-4B) e `treino-pre-transition-20261208T004211Z.sql`; nunca restaurar sem autorização |
+| Camada nova | Serviços/rotas e UI ativos; **198 testes (197 passando + 1 integração gated)**; flag `true` e escritores legados desmontados/guardados |
+| Interface 5A.2.1/5A.2.2B | Seletor, diálogo, preferência por usuário/data, primeiro treino atômico e estados multi-sessão validados no navegador real |
+| Ensaio 5A.2.2A | Backup, restauração, `1001`–`1003`, MySQL/API Go, concorrência e navegador validados **somente** em `treino_transition_test`; quatro bugs corrigidos |
+| Ativação 5A.2.2B | `1001`–`1003` no schema `treino`, flag ativa, 22+ cenários reais, testes responsivos e recuperação documentada; fixtures `7–9` removidos |
 | Horário | **Resolvido na 5A.1:** leitura real confirmou `@@session.time_zone = @@global.time_zone = +00:00`, `@@system_time_zone = UTC` e `NOW(3) = UTC_TIMESTAMP(3)`; container e host em UTC, host local em `America/Sao_Paulo`. Pool e runner usam `timezone:'Z'` + `dateStrings:true`; a camada nova anexa `Z` sem reconverter. `workout_date` continua sendo o dia local do usuário |
-| Escrita | Validação funcional E2E de `POST`/`PATCH`/`DELETE`, erros e concorrência ainda pendente |
+| Escrita | Fluxos essenciais de sessão/entrada validados no schema principal; **5B.1 entregou o backend de execução** (start/pause/resume/finish) validado por testes com duplos — a validação com MySQL real e as séries em tela pertencem à 5B.2 |
 | Dados legados | `reps`, `weight_kg` e `done` não são convertidos em séries; decidir exportação/descarte antes da contração |
 | Autenticação | Login e isolamento multiusuário continuam previstos para a Fase 8; até lá, `DEFAULT_USER_ID=1` |
 | Equipamento | A API Go não expõe equipamento; metadados permanecem bloqueados |
-| Execução | Janela, novo backup, ordem e responsáveis pela transição/contração ainda precisam de autorização específica |
+| Execução | **5B.1:** `start`/`pause`/`resume`/`finish` e leituras implementados no backend, cronômetro autoritativo, idempotência e 409 `SESSION_ALREADY_ACTIVE`; **5B.2** pendente (UI, séries, exclusão de `finished`, validação real). Contração `2001` continua exigindo 5B validada, backup e autorização específica |
 | Mídia | Demonstrações de exercícios dependem do contrato da API |
-| Aceitação MySQL | Expansão e coluna VIRTUAL validadas; backfill, constraints de transição e contração ainda não executados |
+| Aceitação MySQL | Expansão, backfill, `position NOT NULL`, unicidades, CHECKs/FKs e coluna VIRTUAL validados no schema principal; contração não executada |
 
 ## Relação com o AGENTS.md
 

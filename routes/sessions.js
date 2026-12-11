@@ -15,6 +15,17 @@
  * - POST /entries/:id/sets    { setNumber?, plannedRepsMin?, plannedRepsMax?,
  *                               plannedReps?, plannedWeightKg?, notes? }
  *
+ * Execução (Fase 5B.1) — sem corpo: o cliente NUNCA envia timestamps.
+ * - POST /workouts/:id/start                                 → 200 { execution }
+ * - POST /workouts/:id/pause                                 → 200 { execution }
+ * - POST /workouts/:id/resume                                → 200 { execution }
+ * - POST /workouts/:id/finish                                → 200 { execution }
+ * - GET  /workouts/:id/execution                             → 200 { execution }
+ * - GET  /execution/current                                  → 200 { execution|null }
+ * Repetir a ação já aplicada responde 200 com `changed: false` (idempotência);
+ * status incompatível responde 422; treino já em andamento em outra sessão
+ * responde 409 SESSION_ALREADY_ACTIVE com `details.activeSessionId`.
+ *
  * Integração HTMX (documentada em HANDOFF §1.6): a resposta é sempre JSON
  * (API), nunca fragmento. Para requisições com `HX-Request: true` enviamos
  * `HX-Reswap: none` (o JSON não é injetado no DOM) e um único `HX-Trigger`
@@ -29,10 +40,11 @@ import { asyncHandler } from '../lib/asyncHandler.js';
 import { AppError, featureDisabled, notFound } from '../lib/errors.js';
 import { FEATURES, isFeatureEnabled } from '../lib/features.js';
 import { entryService } from '../services/entryService.js';
+import { executionService } from '../services/executionService.js';
 import { sessionService } from '../services/sessionService.js';
 import { setService } from '../services/setService.js';
 
-const DEFAULT_SERVICES = { sessionService, entryService, setService };
+const DEFAULT_SERVICES = { sessionService, entryService, setService, executionService };
 
 /**
  * Fábrica do roteador: a aplicação usa os singletons; os testes injetam dublês
@@ -42,7 +54,7 @@ export function createSessionsRouter({
   services = DEFAULT_SERVICES,
   featuresProvider = () => FEATURES,
 } = {}) {
-  const { sessionService, entryService, setService } = services;
+  const { sessionService, entryService, setService, executionService } = services;
   const router = Router();
 
   router.use((req, res, next) => {
@@ -146,6 +158,49 @@ router.delete(
     });
   }),
 );
+
+// ---- Execução (Fase 5B.1) ------------------------------------------------
+
+/**
+ * Handler de transição de execução. O corpo da requisição é ignorado de
+ * propósito: `started_at`/`paused_at`/`duration_seconds` vêm do relógio do
+ * servidor, nunca do cliente. A resposta repete o estado calculado e usa a data
+ * real da sessão no `HX-Trigger`, como as demais rotas.
+ */
+function executionHandler(action, actionEvent) {
+  return asyncHandler(async (req, res) => {
+    const execution = await executionService[action](req.params.workoutId);
+    if (!execution) throw notFound('Sessão não encontrada.');
+    respond(req, res, 200, { execution }, {
+      action: actionEvent,
+      date: execution.date,
+      sessionId: execution.sessionId,
+    });
+  });
+}
+
+router.get(
+  '/execution/current',
+  asyncHandler(async (req, res) => {
+    // `null` é resposta válida: o usuário não tem treino em andamento nem pausado.
+    const execution = await executionService.getCurrent();
+    respond(req, res, 200, { execution });
+  }),
+);
+
+router.get(
+  '/workouts/:workoutId/execution',
+  asyncHandler(async (req, res) => {
+    const execution = await executionService.getState(req.params.workoutId);
+    if (!execution) throw notFound('Sessão não encontrada.');
+    respond(req, res, 200, { execution });
+  }),
+);
+
+router.post('/workouts/:workoutId/start', executionHandler('start', 'execution-started'));
+router.post('/workouts/:workoutId/pause', executionHandler('pause', 'execution-paused'));
+router.post('/workouts/:workoutId/resume', executionHandler('resume', 'execution-resumed'));
+router.post('/workouts/:workoutId/finish', executionHandler('finish', 'execution-finished'));
 
 // ---- Entradas ------------------------------------------------------------
 

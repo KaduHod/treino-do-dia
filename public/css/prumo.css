@@ -541,6 +541,9 @@ html[data-theme=dark] .mini-metric{background:linear-gradient(180deg,rgba(22,31,
 .quick-info p{font-size:13px;line-height:1.5}
 .quick-save-note{font-size:11px;color:var(--v34-muted);margin:14px 0 0}
 .quick-sheet .sheet-footer .primary{border-radius:999px!important}
+/* 5B.1: "Concluir registro" é rótulo único; o .sheet-footer base usa space-between
+   (pensado para "Adicionar ao treino <span>+</span>") e jogava o texto à esquerda. */
+.quick-sheet .sheet-footer .primary{justify-content:center;text-align:center;padding-inline:22px}
 .quick-sheet .sheet-body{padding-bottom:16px}
 html[data-theme=dark] .quick-tags span,html[data-theme=dark] .quick-count{background:#173c50;color:#d8f2ff}
 html[data-theme=dark] .quick-table input{color:#f5f7fa!important;-webkit-text-fill-color:#f5f7fa!important;background:#202c36!important;border-color:#43525d!important}
@@ -890,4 +893,108 @@ html[data-js="on"] [data-session-restore="pending"]{visibility:hidden}
   .session-dialog .sheet-footer{padding:12px 18px calc(18px + env(safe-area-inset-bottom,0px))}
   .session-set-list li{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
   .session-set-list li>span:last-child{text-align:left}
+}
+
+/* ============================================================
+   Ajustes de fidelidade V46 — revisão de Treino e Biblioteca.
+   Bloco aditivo: corrige divergências pontuais sem reescrever os
+   componentes já aprovados (ícones anatômicos da Biblioteca,
+   controles icônicos e estados de seleção preservados).
+   ============================================================ */
+
+/* T1. Calendário semanal — a V46 usa botões de 56 px, raio 19 px,
+   rótulo de 13 px/500 e número de 20 px. A aplicação usa <a>, então as
+   regras legadas ".week.week-bubbles a" (74 px, raio 26 px, rótulo 11 px
+   e número de 22 px) venciam o seletor unificado da V46. */
+@media(min-width:761px){
+  html .home-grid .week.week-bubbles>a{
+    display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;
+    min-width:0!important;flex:0 0 auto!important;
+    height:56px!important;min-height:56px!important;max-height:56px!important;
+    gap:12px!important;padding:7px 10px!important;
+    border-radius:19px!important;background:#ffffff8c!important;border:1px solid #b8cbd54d!important;
+    box-shadow:none!important;backdrop-filter:blur(8px)!important;color:#172b35!important
+  }
+  html .home-grid .week.week-bubbles>a:hover{filter:brightness(.97)}
+  html .home-grid .week.week-bubbles>a small{
+    margin:0!important;font-size:13px!important;font-weight:500!important;line-height:1.2!important;
+    letter-spacing:.015em!important;color:#253d4a!important;text-transform:none!important
+  }
+  html .home-grid .week.week-bubbles>a>span{
+    display:grid!important;place-items:center!important;flex:none!important;
+    width:33px!important;min-width:36px!important;height:33px!important;
+    margin:0!important; /* neutraliza o "margin:0 auto" legado (linha 678) que afastava dia e número */
+    font:400 20px/1 "Funnel Display",system-ui,sans-serif!important;
+    color:#172b35!important;background:#ffffff90!important;border-radius:50%!important
+  }
+  html .home-grid .week.week-bubbles>a.sel{background:#c0d9e5!important;border-color:#9cbfce!important}
+  html .home-grid .week.week-bubbles>a.sel small{color:#253d4a!important}
+  html .home-grid .week.week-bubbles>a.sel>span{background:#02648e!important;color:#fff!important}
+  html[data-theme="dark"] .home-grid .week.week-bubbles>a{background:#ffffff09!important;border-color:#ffffff17!important;color:#f5f7fa!important}
+  html[data-theme="dark"] .home-grid .week.week-bubbles>a small{color:#c5d8e2!important}
+  html[data-theme="dark"] .home-grid .week.week-bubbles>a>span{background:#ffffff0b!important;color:#fff!important}
+  html[data-theme="dark"] .home-grid .week.week-bubbles>a.sel{background:#174b62!important;border-color:#34758d!important}
+  html[data-theme="dark"] .home-grid .week.week-bubbles>a.sel small{color:#c5d8e2!important}
+  html[data-theme="dark"] .home-grid .week.week-bubbles>a.sel>span{background:#c0d9e5!important;color:#10232f!important}
+}
+
+/* Entre 761 e 950 px a V46 compacta o calendário (gap 4 px, círculo 28 px). */
+@media(min-width:761px) and (max-width:950px){
+  html .home-grid .week.week-bubbles>a{gap:4px!important;padding:5px!important}
+  html .home-grid .week.week-bubbles>a small{font-size:11px!important}
+  html .home-grid .week.week-bubbles>a>span{width:28px!important;min-width:28px!important;height:28px!important;font-size:17px!important}
+}
+
+/* T2. Ícones musculares dos cards do Treino — a V46 desenha os mesmos
+   glifos como silhueta preenchida (fill preto, sem stroke em
+   references/Prumo-prototipo-v46.html:581). Aqui os ícones são de traço,
+   então o peso visual é calibrado pela espessura *renderizada*:
+   viewBox 24 → 65 px (escala 2,708). O valor anterior 1.35 rendia
+  3,66 px de traço; 0.9 rende 2,44 px (−33%), na faixa dos ícones
+   anatômicos da Biblioteca (1.7 a 31 px = 2,2 px) e nitidamente mais
+   leve/delicado. O mapa global e os ícones da Biblioteca não mudam. */
+.home-exercises .home-ex-art>svg.prumo-muscle-icon{stroke-width:.9!important}
+.home-exercises .home-ex-art>svg.prumo-muscle-icon .muscle-fill{stroke-width:.55!important}
+
+
+/* B1. Botões convencionais da Biblioteca — canto arredondado (10 px, como
+   a V46) em vez de pílula. Controles icônicos (favoritar/adicionar) seguem
+   circulares e os chips/pílulas de estado continuam pílula. */
+.library-search .ghost,.library-groups-heading .ghost{border-radius:10px}
+.catalog .fav{border-radius:10px;padding:9px 13px;line-height:1}
+.favorite-toggle{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:38px;padding:12px 16px;border:0;border-radius:10px;
+  color:#02648e;background:#e0eff5;font-size:12px;font-weight:500;line-height:1.2;
+  white-space:nowrap;transition:background var(--prumo-motion),color var(--prumo-motion)
+}
+.favorite-toggle:hover:not(:disabled){background:#cfe6ef}
+.favorite-toggle.on{color:#fff;background:#02648e}
+.favorite-toggle:disabled{cursor:not-allowed;opacity:.78}
+html[data-theme="dark"] .favorite-toggle{color:#a3e0ff;background:#132a39}
+html[data-theme="dark"] .favorite-toggle:hover:not(:disabled){background:#173c50}
+html[data-theme="dark"] .favorite-toggle.on{color:#fff;background:#02648e;border-color:#2486b3}
+@media(max-width:760px){
+  .favorite-toggle{padding:9px;min-height:34px}
+}
+
+/* B2. "Estruturas envolvidas" — coluna de numeração fixa, texto alinhado
+   em várias linhas e numerais tabulares (01…09, 10, 11, 12). */
+.detail-steps>div{display:flex;align-items:baseline;gap:12px;padding:8px 0;border:0;line-height:1.55}
+.detail-steps>div>span{
+  min-width:18px;flex:0 0 auto;
+  font-variant-numeric:tabular-nums;text-align:left;white-space:nowrap
+}
+.detail-steps>div>p{margin:0;min-width:0;flex:1;overflow-wrap:anywhere}
+@media(max-width:760px){.detail-steps>div{gap:10px}}
+
+/* B3. Ação principal dos modais — o preflight do Tailwind zera o padding do
+   <button>, colando o texto nas bordas. A V46 usa 12x16 px e raio 10 px. */
+.sheet-footer>.primary{
+  min-width:0;min-height:50px;padding:12px 16px;border-radius:10px;
+  gap:10px;line-height:1.2;text-align:left;white-space:normal;overflow-wrap:anywhere
+}
+.sheet-footer>.primary>span{flex:none;font-size:18px;line-height:1}
+@media(max-width:760px){
+  .sheet-footer>.primary{padding:11px 14px;font-size:14px}
 }

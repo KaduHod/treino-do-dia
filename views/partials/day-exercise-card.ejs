@@ -1,6 +1,6 @@
 <article id="day-exercise-<%= entry.exerciseId %>" class="prumo-day-exercise-card">
   <div class="prumo-day-exercise-art" aria-hidden="true">
-    <% if (entry.groups.length === 1) { %><%- include('muscle-icon', { group: entry.groups[0] }) %><% } else { %><span class="prumo-placeholder-mark"><svg viewBox="0 0 24 24"><path d="M4 8h3m10 0h3M7 5v6m10-6v6M4 16h3m10 0h3M7 13v6m10-6v6"></path></svg></span><% } %>
+    <%- include('muscle-icon', { group: primaryMuscleGroupName(entry) }) %>
   </div>
   <div class="prumo-day-exercise-content">
     <div class="prumo-day-exercise-state"><%= entry.done ? 'CONCLUÍDO' : 'PLANEJADO' %></div>

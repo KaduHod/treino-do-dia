@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { normalizeDate } from '../lib/dates.js';
+import { templateHelpers } from '../lib/templateLocals.js';
 import { buildDayView } from '../services/dashboard.js';
 import { getReference } from '../services/exerciseApi.js';
 
@@ -15,16 +16,25 @@ function pageNavigation(active) {
   ].map((item) => ({ ...item, active: item.key === active }));
 }
 
-function renderPage(req, res, page, locals = {}) {
-  const pageLocals = {
+/**
+ * Locals de página: dados da rota + o bundle de helpers de template.
+ *
+ * Exportado para que o render das páginas e os testes usem exatamente o mesmo
+ * conjunto de locals — foi justamente a diferença entre "o teste injeta o
+ * helper" e "a rota entrega o helper" que escondeu a regressão da Biblioteca.
+ */
+export function buildPageLocals(appLocals, page, locals = {}) {
+  return {
     view: {},
-    formatNumber: req.app.locals.formatNumber,
-    roleLabel: req.app.locals.roleLabel,
-    muscleIconGroup: req.app.locals.muscleIconGroup,
+    ...templateHelpers(appLocals),
     ...locals,
     page,
     navigation: pageNavigation(page.active),
   };
+}
+
+function renderPage(req, res, page, locals = {}) {
+  const pageLocals = buildPageLocals(req.app.locals, page, locals);
   if (req.get('HX-Request') === 'true') return res.render(page.template, pageLocals);
   return res.render('pages/shell', pageLocals);
 }
@@ -51,14 +61,7 @@ router.get(
   '/',
   asyncHandler(async (req, res) => {
     const view = await buildWorkoutView(req.query);
-    if (req.get('HX-Request') === 'true') {
-      return res.render('partials/content', {
-        view,
-        formatNumber: req.app.locals.formatNumber,
-        roleLabel: req.app.locals.roleLabel,
-        muscleIconGroup: req.app.locals.muscleIconGroup,
-      });
-    }
+    // `renderPage` já responde fragmento quando a requisição vem do HTMX.
     renderPage(req, res, { active: 'training', title: 'Meu treino', template: 'partials/content' }, { view });
   }),
 );
@@ -87,14 +90,7 @@ router.get(
   '/day',
   asyncHandler(async (req, res) => {
     const view = await buildWorkoutView(req.query);
-    res.render(req.get('HX-Request') === 'true' ? 'partials/content' : 'pages/shell', {
-      view,
-      page: { active: 'training', title: 'Meu treino', template: 'partials/content' },
-      navigation: pageNavigation('training'),
-      formatNumber: req.app.locals.formatNumber,
-      roleLabel: req.app.locals.roleLabel,
-      muscleIconGroup: req.app.locals.muscleIconGroup,
-    });
+    renderPage(req, res, { active: 'training', title: 'Meu treino', template: 'partials/content' }, { view });
   }),
 );
 

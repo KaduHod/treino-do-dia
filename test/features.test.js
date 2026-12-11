@@ -13,18 +13,19 @@ import {
 const ENABLED = Object.freeze({ multiSessionWorkouts: true });
 const DISABLED = Object.freeze({ multiSessionWorkouts: false });
 
-test('multiSessionWorkouts começa desativado (sem migrations aplicadas)', () => {
-  assert.equal(FEATURES.multiSessionWorkouts, false);
-  assert.equal(isFeatureEnabled('multiSessionWorkouts'), false);
+test('multiSessionWorkouts está ativo após a transição 5A.2.2B', () => {
+  assert.equal(FEATURES.multiSessionWorkouts, true);
+  assert.equal(isFeatureEnabled('multiSessionWorkouts'), true);
 });
 
 test('flag desconhecido nunca fica ativo por acidente', () => {
   assert.equal(isFeatureEnabled('featureInexistente'), false);
 });
 
-test('assertFeatureEnabled lança FEATURE_DISABLED quando inativo', () => {
+test('assertFeatureEnabled aceita o flag ativo e lança FEATURE_DISABLED quando inativo', () => {
+  assert.doesNotThrow(() => assertFeatureEnabled('multiSessionWorkouts'));
   assert.throws(
-    () => assertFeatureEnabled('multiSessionWorkouts'),
+    () => assertFeatureEnabled('multiSessionWorkouts', DISABLED),
     (error) => error.status === 503 && error.code === 'FEATURE_DISABLED',
   );
 });

@@ -8,7 +8,7 @@
     </div>
   <% } else { %>
     <div class="home-ex-grid">
-      <% view.entries.forEach(function (entry) { const iconSource = (entry.groups || []).find(group => muscleIconGroup(group)) || ''; const primaryGroup = entry.primaryGroup || ''; const status = entry.statusLabel || '—'; %>
+      <% view.entries.forEach(function (entry) { const iconSource = primaryMuscleGroupName(entry); const primaryGroup = entry.primaryGroup || ''; const status = entry.statusLabel || '—'; %>
         <div class="home-ex-wrap">
           <button
             type="button"
@@ -42,7 +42,7 @@
   <p class="muted">Adicione exercícios para montar o seu treino.</p>
 <% } else { %>
   <div class="home-ex-grid">
-    <% view.entries.forEach(function(entry){ const iconSource=(entry.groups||[]).find(g=>muscleIconGroup(g))||''; const primaryGroup=entry.primaryGroup||''; const sets=entry.repInfo?.sets??0; const status=entry.done?'Concluído':(sets?`0/${sets} séries`:'—'); %>
+    <% view.entries.forEach(function(entry){ const iconSource=primaryMuscleGroupName(entry); const primaryGroup=entry.primaryGroup||''; const sets=entry.repInfo?.sets??0; const status=entry.done?'Concluído':(sets?`0/${sets} séries`:'—'); %>
       <button type="button" id="day-exercise-<%= entry.exerciseId %>" class="home-ex" hx-get="/exercises/<%= entry.exerciseId %>?date=<%= encodeURIComponent(view.date) %>&mode=register" hx-target="#exercise-modal" hx-swap="innerHTML" aria-label="Ver e registrar <%= entry.name %>">
         <div class="home-ex-art"><%- include('muscle-icon',{group:iconSource}) %><span class="photo-status"><%= status %></span></div>
         <div class="home-ex-copy"><small><%= primaryGroup||'—' %></small><h3><%= entry.name %></h3><span>Ver e registrar <span aria-hidden="true">›</span></span></div>

@@ -104,3 +104,38 @@ test('filtros e modais usam is-active/contexto explícito sem depender de .chose
     assert.match(source, /data-session-id=/);
   }
 });
+
+
+test('ajustes de fidelidade V46 do calendário, Biblioteca e rodapé do modal', async () => {
+  const css = await read('public/css/prumo.css');
+  const marker = 'Ajustes de fidelidade V46 — revisão de Treino e Biblioteca';
+  const start = css.indexOf(marker);
+  assert.ok(start > 0, 'bloco aditivo dos ajustes V46 ausente');
+  const block = css.slice(start);
+
+  // Treino: a V46 tem 56 px de altura, raio 19 px, rótulo 13 px e número de 20 px.
+  assert.match(block, /\.home-grid \.week\.week-bubbles>a\{[\s\S]*?height:56px!important/);
+  assert.match(block, /\.home-grid \.week\.week-bubbles>a\{[\s\S]*?border-radius:19px!important/);
+  assert.match(block, /\.home-grid \.week\.week-bubbles>a small\{[\s\S]*?font-size:13px!important/);
+  assert.match(block, /\.home-grid \.week\.week-bubbles>a>span\{[\s\S]*?font:400 20px\/1/);
+  // Dia e número formam um conjunto compacto e centrado: o "margin:0 auto"
+  // legado da linha 678 precisa ser neutralizado, senão o número é empurrado
+  // para a direita e o vão salta de 12 px (V46) para ~48 px.
+  assert.match(block, /\.home-grid \.week\.week-bubbles>a>span\{[\s\S]*?margin:0!important/);
+  // Ícones do Treino mais finos, sem tocar no mapa global (1.7) da Biblioteca.
+  assert.match(block, /\.home-exercises \.home-ex-art>svg\.prumo-muscle-icon\{stroke-width:\.9!important\}/);
+  assert.match(css, /svg\.prumo-muscle-icon\{stroke-width:1\.7!important/);
+
+  // Biblioteca: botões convencionais com canto arredondado (10 px), não pílula.
+  assert.match(block, /\.library-search \.ghost,\.library-groups-heading \.ghost\{border-radius:10px\}/);
+  assert.match(block, /\.favorite-toggle\{[\s\S]*?border-radius:10px/);
+  assert.match(block, /\.favorite-toggle\{[\s\S]*?padding:12px 16px/);
+
+  // Estruturas envolvidas: coluna fixa, numerais tabulares e baseline.
+  assert.match(block, /\.detail-steps>div\{display:flex;align-items:baseline/);
+  assert.match(block, /\.detail-steps>div>span\{[\s\S]*?font-variant-numeric:tabular-nums/);
+  assert.match(block, /\.detail-steps>div>span\{[\s\S]*?min-width:18px/);
+
+  // Rodapé do modal: padding devolvido à ação principal.
+  assert.match(block, /\.sheet-footer>\.primary\{[\s\S]*?padding:12px 16px/);
+});

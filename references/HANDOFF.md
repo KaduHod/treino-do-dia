@@ -4,7 +4,7 @@
 > `references/AGENTS.md` (regras permanentes), `references/ROADMAP.md` (fases 00–10)
 > e `references/DECISIONS.md` (decisões aprovadas).
 >
-> Atualizado em: 08/12/2026 (UTC) · Checkpoint pós-5A.2.2A (ensaio isolado da transição concluído; schema `treino` intacto) · Branch: `redesign/prumo-v46` · HEAD: `229fd61 checkpoint deepseek`
+> Atualizado em: 11/12/2026 (UTC) · Revisão visual pontual Treino/Biblioteca (§1.13) + Checkpoint 5B.1 (motor de execução backend: start/pause/resume/finish, cronômetro autoritativo, idempotência e 409 de concorrência) + correção do ícone principal da Biblioteca + validação visual dos ícones de Antebraço/Pescoço (A34) e do botão "Concluir registro" · Branch: `redesign/prumo-v46` · HEAD: `178f320 checkpoint: validate Prumo multi-session transition in isolated MySQL schema` (alterações da 5A.2.2B e da 5B.1 não commitadas)
 
 ## 1. Estado atual
 
@@ -14,19 +14,19 @@
 | Fases 1–3 (design system, shell/layout global, redesign das telas existentes) | Concluídas no escopo visual/estrutural acordado; a validação funcional completa dos fluxos de escrita continua pendente. Código e documentos no commit `229fd61` |
 | Fase 4A — Modelagem MySQL, migrations e runner | **Concluída** (arquivos revisados e validados estaticamente) |
 | Fase 4B — Backup + expansão e validação estrutural | **Concluída em 06/12/2026**: backups pré e pós-expansão verificados, `expansion/0001`–`0002` aplicadas, schema e app validados; transição/contração não executadas |
-| Fase 5A — Serviços/rotas + integração + transição | **5A.1 concluída e revisada** (serviços/rotas inativos, 74 testes); **5A.2.1 concluída e revisada em 06/12/2026** (interface multi-sessão implementada e inativa); **5A.2.2A concluída em 08/12/2026** (ensaio real e isolado em `treino_transition_test`; schema `treino` intacto); **5A.2.2B (transição definitiva + flag) pendente de autorização** |
-| Fase 5B — Execução de treino e séries individuais | **Não iniciada** (depende da 5A.2.2B) |
+| Fase 5A — Serviços/rotas + integração + transição | **Concluída em 08/12/2026.** 5A.1 (serviços/rotas), 5A.2.1 (UI multi-sessão), 5A.2.2A (ensaio isolado) e **5A.2.2B** (transição definitiva em `treino`, flag ativa e validação real) concluídas |
+| Fase 5B — Execução de treino e séries individuais | **5B.1 (backend) concluída em 08/12/2026**: motor de execução em `lib/workoutExecution.js` + `services/executionService.js` e 6 rotas em `/api`; validada por testes com duplos. **5B.2 (UI/cronômetro, séries em tela e validação com MySQL real) não iniciada** |
 | Fase 5C — Contração | **Não iniciada** (depende da 5B validada, backup e autorização) |
-| Schema atual (banco em uso) | MySQL 8.4.13 com 11 tabelas (3 legadas + 8 da expansão, incluindo `schema_migrations`); expansão aplicada e dados legados preservados |
+| Schema atual (banco em uso) | MySQL 8.4.13 com 11 tabelas; `0001`–`0002` + `1001`–`1003` aplicadas (5 migrations); `position NOT NULL`, unicidade tripla, unicidade por posição e preferências padrão ativas; `2001` pendente; colunas legadas `reps`/`weight_kg`/`done` preservadas |
 | Schema definitivo (instalação limpa) | Escrito em `db/init/01-schema.sql` para uso futuro; incompatível com o código da Fase 3 |
-| Fluxos de escrita (`POST/PATCH/DELETE` de registros) | Implementados no código, mas **ainda necessitam de validação funcional completa** (E2E, erros, concorrência, swaps OOB) |
-| Working tree | **Nada commitado.** 25 arquivos rastreados modificados acumulados das Fases 4A/4B/5A (inclui, nesta subfase, `public/js/app.js`, `public/css/prumo.css`, `services/dashboard.js`, `routes/pages.js`, `routes/exercises.js`, `views/*` e docs) + 17 não rastreados (`lib/` novos, `services/` novos, `routes/sessions.js`, `public/js/prumo-session.js`, `views/partials/day-sessions.ejs`, `test/`, `references/PHASE-5A-UI-PROPOSAL.md`); `LP.html` permanece preservado |
-| Commits / merge / push / deploy das Fases 4A/4B/5A | **Nenhum realizado** |
+| Fluxos de escrita (`POST/PATCH/DELETE`) | Sessões/entradas essenciais **validadas no schema principal** (criação, repetição, remoção por `entryId`, sessão vazia, persistência). **5B.1:** `start`/`pause`/`resume`/`finish` implementados e cobertos por testes com banco falso; **ainda não exercitados com MySQL real** (pertencem à 5B.2). Concorrência extensiva fica no ambiente isolado |
+| Working tree | **Nada commitado nesta etapa.** Alterações acumuladas da 5A.2.2B, da 5B.1, da validação visual dos ícones e da revisão visual de 11/12/2026 (§1.13): **24 arquivos modificados e 6 não rastreados** (`lib/workoutExecution.js`, `services/executionService.js`, `test/workoutExecution.test.js`, `test/executionService.test.js`, `lib/templateLocals.js` e `ajustes-design.md`); `LP.html` permanece preservado |
+| Commits / merge / push / deploy das Fases 4A/4B/5A/5B.1 | **Nenhum realizado** |
 | Referências originais (`Prumo-prototipo-v46.html`, PDF, `AGENTS.md`, `LEIA-ME.txt`, `assets/`, `fonts/`) | Intocadas |
 
-### 1.1 Alterações não commitadas (Fases 4A/4B)
+### 1.1 Alterações não commitadas (Fases 4A/4B/5A/5B.1)
 
-`git diff --stat`: 6 arquivos modificados, +617/−157. Arquivos novos não rastreados: 6 SQL + README em `db/migrations/`, mais `scripts/migrations.js` e `references/DATABASE.md` (9 no total), além de `LP.html` (não relacionado ao checkpoint, preservado e não commitado), totalizando 10 não rastreados.
+`git diff --stat`: 22 arquivos modificados, +1217/−239 (5A.2.2B, 5B.1, correção do HTTP 500 da Biblioteca, ícones anatômicos 5B.1 e documentação). Não rastreados: 5 arquivos — `lib/workoutExecution.js`, `services/executionService.js`, `test/workoutExecution.test.js` e `test/executionService.test.js` (5B.1) e `lib/templateLocals.js` (correção do 500). As migrations (`db/migrations/` com 6 SQL + README), `scripts/migrations.js` e `references/DATABASE.md` já estão rastreados no HEAD `178f320`. `LP.html` permanece preservado, não relacionado ao checkpoint e não commitado.
 
 | Arquivo | Alteração principal |
 | --- | --- |
@@ -89,7 +89,7 @@
 
 Implementada apenas a **camada de serviços + rotas REST/HTMX** do modelo multi-sessão, de forma **isolada e inativa**: nenhuma migration executada, nenhuma tabela alterada, nenhuma view/partial modificada e nenhum commit realizado. O app legado continua sendo o único caminho ativo. Em 06/12/2026 a camada passou por revisão técnica externa e recebeu as correções abaixo.
 
-- **Gate por código, não por `.env`:** `lib/features.js` expõe `FEATURES.multiSessionWorkouts = false`. O roteador `/api` só é montado quando o flag vira `true` (`server.js`). Verificado: com o flag em `false`, `/api/workouts` → **404**, `/health` → **200** e o restante do app inalterado.
+- **Gate por código, não por `.env`:** naquele checkpoint `lib/features.js` expunha `FEATURES.multiSessionWorkouts = false`. O roteador `/api` só é montado quando o flag vira `true` (`server.js`). Verificado: com o flag em `false`, `/api/workouts` → **404**, `/health` → **200** e o restante do app inalterado. **Ativado na 5A.2.2B (§1.9).**
 - **Ativação coordenada (D24):** 1) parar escritores legados; 2) backup novo verificado; 3) executar `transition/1001`–`1003`; 4) virar o flag; 5) UI da 5A.2. A contração `2001` **não** é pré-requisito da ativação — depende da 5B validada.
 - **Escritores mutuamente exclusivos:** com o flag ativo, `server.js` **não monta** `routes/workouts.js` e monta `/api`; com o flag inativo, o contrário. Defesa em profundidade: `legacyWriteGuard()` no roteador legado, `assertLegacyWritesAllowed()` em `workoutStore.addEntry/updateEntry/removeEntry` e em `scripts/import-workouts.js` (falha antes de abrir conexão). Violação → **409 `LEGACY_WRITE_DISABLED`**, nunca 500. `workoutStore.getDay` (leitura usada pelo dashboard) continua liberado até a UI da 5A.2.
 - **Serviços novos (sem dual-write com `workoutStore`):**
@@ -112,7 +112,7 @@ Implementação da camada EJS/HTMX sobre os serviços da 5A.1, **sem migrations,
 alterar registros, Docker, `.env`, API Go ou dependências**. O caminho legado continua sendo o único
 ativo e foi validado por GET.
 
-- **Gate mantido:** `FEATURES.multiSessionWorkouts = false`. As partials novas só renderizam com
+- **Gate mantido naquele checkpoint:** `FEATURES.multiSessionWorkouts = false`. As partials novas só renderizam com
   `view.multiSession` verdadeiro; `services/dashboard.js` ganhou `createDashboard` com caminhos
   exclusivos: flag desligado → `workoutStore.getDay` (legado); flag ligado → somente
   `sessionService`/`sessionDashboard` (sem leitura de “um treino por data”).
@@ -190,10 +190,10 @@ ativo e foi validado por GET.
      ausência de entradas redundantes em trocas de sessão, busca ou filtro.
   7. Repetir em tema claro/escuro e viewport mobile; verificar teclado do tablist e diálogos
      relacionados (criação/registro não podem fechar por evento de outra data/sessão).
-- **Próximo passo:** **5A.2.2B**, somente com autorização explícita (checkpoint, parada de
-  escritores, backup novo do schema principal, limpeza apenas de registros de teste confirmados,
-  `1001`–`1003` no schema `treino`, validação estrutural, flag, testes reais e recuperação conjunta
-  schema+dados+código). Voltar o flag para `false` após a transição **não** é rollback seguro.
+- **Próximo passo na época:** **5A.2.2B** (checkpoint, parada de escritores, backup novo, limpeza
+  apenas de registros de teste confirmados, `1001`–`1003` no schema `treino`, validação estrutural,
+  flag e testes reais). **Executado em 08/12/2026 — ver §1.9.** Voltar o flag para `false` após a
+  transição **não** é rollback seguro.
 
 ### 1.8 Fase 5A.2.2A — ensaio isolado da transição (concluído)
 
@@ -240,9 +240,351 @@ alterados.
   checksums idênticos e somente `0001`/`0002` em `schema_migrations`. Flag principal `false`; app da
   porta 3000 operacional. Nenhum commit/merge/push foi realizado.
 
-**5A.2.2B (pendente):** repetir o procedimento com autorização explícita sobre `treino`, parar
-escritores, gerar/verificar novo backup, executar `1001`–`1003`, ligar o flag na aplicação principal,
-validar e definir recuperação conjunta. Não executar `2001`.
+### 1.9 Fase 5A.2.2B — transição definitiva e ativação (concluída em 08/12/2026)
+
+- **Pré-condições:** branch `redesign/prumo-v46`, working tree limpo no HEAD `178f320`, MySQL
+  8.4.13/UTC, schema `treino`, 11 tabelas, `0001`/`0002` registradas com checksums corretos e
+  `1001`–`1003` pendentes. O watcher `npm run dev` e o servidor da porta 3000 foram encerrados de
+  forma controlada; nenhum importador permaneceu ativo. MySQL, Docker e API Go seguiram no ar.
+- **Backup definitivo:** `/home/carlos/backups/prumo/treino-pre-transition-20261208T004211Z.sql`
+  (21.486 bytes, modo `600`, SHA-256
+  `c679623a93fa13f7f715815d12cfd3d7efa7446568eb5afabe489d858a4f2a38`), sidecar `.sql.sha256`,
+  11 `CREATE TABLE`, 4 `INSERT`, marcador `Dump completed` e somente `0001`/`0002` em
+  `schema_migrations`. Backups anteriores preservados; nenhum foi restaurado.
+- **Limpeza legada:** `workout_id=4` e entradas `4,5,6` removidos em transação, depois de confirmar
+  que eram os únicos registros de treino (1 usuário, 1 workout, 3 entradas, 0 séries). Usuário `id=1`
+  preservado; nenhum agregado convertido em série; `AUTO_INCREMENT` não foi reiniciado
+  (`workouts`/`workout_entries` estavam em `7` antes e depois da limpeza).
+- **Migrations:** `1001_transition_backfill_positions`, `1002_transition_seed_preferences` e
+  `1003_transition_identity_constraints` aplicadas com `--confirm-transition`, checksums
+  `2eb19ad0f5c5…`, `984deb8b44b0…` e `e1e3e194679e…`. `2001` continua pendente.
+- **Estrutura final:** 11 tabelas; 5 migrations; `position NOT NULL`; `UNIQUE (workout_id, position)`;
+  índice não exclusivo `(workout_id, exercise_id)`; `UNIQUE (user_id, workout_date, sequence_in_day)`;
+  `active_user_id` VIRTUAL com `UNIQUE`; CHECKs e FKs válidos; preferências do usuário `1` com
+  `system/kg/60/1/pt-BR/UTC`; `reps`, `weight_kg` e `done` preservados.
+- **Flag e aplicação:** `FEATURES.multiSessionWorkouts = true`; app reiniciado com `npm start` (sem
+  watcher) na porta 3000, conectado exclusivamente a `treino` e usando API Go real. `/health`, `/`,
+  `/library` e `/api/workouts` responderam 200; `/workouts/...` legado respondeu 404.
+- **Validação real:** primeiro treino pela Biblioteca, sessão adicional com nome longo, sessão sem
+  nome (`Treino 3`), autosseleção, três sessões na mesma data, exercício repetido (posições `1,2,3`),
+  remoção independente por `entryId`, sessão vazia preservada, persistência por recarga, localStorage
+  por usuário/data, busca + filtro preservados no Voltar e bloqueio do escritor legado. Sessões de
+  teste `7`, `8` e `9` removidas; banco final: 1 usuário, 0 workouts, 0 entradas, 0 séries,
+  1 preferência.
+- **Navegador:** Chrome/CDP em 1440, 768, 390 e 360 px; temas claro, escuro e sistema; sem overflow de
+  página, JSON bruto ou erro de console. Seletor posicionado entre calendário e rotinas; nome longo
+  truncado. Capturas em `/home/carlos/backups/prumo/5a22b-screenshots/`.
+- **Ícones:** Antebraço, Core e Pescoço substituídos por SVGs anatômicos simplificados em
+  `lib/muscleIcons.js` e `views/partials/muscle-icon.ejs`, preservando `viewBox`, espessura,
+  `currentColor`, `muscle-fill` e dimensões dos cards. Comparativos claro/escuro na mesma pasta.
+- **Testes:** `npm test` → **143 testes (142 passando + 1 skip gated)**; o teste gated passou separado
+  no schema isolado (`PRUMO_TRANSITION_TEST=1`, `MYSQL_DATABASE=treino_transition_test`).
+  `node --check` e `git diff --check` sem erros.
+- **Recuperação:** este backup SQL puro é o ponto de restauração pré-transição; o procedimento está em
+  `references/DATABASE.md` §9.4. Voltar apenas a flag para `false` **não** é rollback seguro depois de
+  `1001`–`1003`.
+- **Git/escopo:** nenhum commit, merge, rebase, push ou deploy. `.env`, Docker, API Go e dependências
+  não foram alterados. `2001` e a Fase 5B permanecem fora desta etapa.
+
+### 1.10 Fase 5B.1 — motor de execução backend (concluída em 08/12/2026, validada por testes)
+
+**Escopo entregue (backend apenas; nenhuma tela nova):**
+
+- `lib/workoutExecution.js` (novo, puro): `EXECUTION_ACTIONS`, `assertExecutionAction`
+  (idempotência × 422 de ordem), `parseInstant` (Date/ISO/`DATETIME` MySQL/`''`/lixo),
+  `diffMs`, `secondsFromMs` (arredonda, zera negativos, satura em `INT UNSIGNED`
+  4294967295), `clampSeconds`, `openPauseMs`, `accumulatePausedSeconds`,
+  `effectiveDurationSeconds`/`effectiveDurationMs` e `executionState`.
+- `services/executionService.js` (novo): `start`/`pause`/`resume`/`finish`, `getState`
+  (por id + usuário) e `getCurrent` (`in_progress` primeiro, depois a pausa mais
+  recente); singleton `executionService` exportado para `routes/sessions.js`.
+- `routes/sessions.js`: `POST /api/workouts/:workoutId/{start|pause|resume|finish}`
+  (200 `{ execution }` + `HX-Trigger` `execution-started|paused|resumed|finished`),
+  `GET /api/workouts/:workoutId/execution` e `GET /api/execution/current`
+  (`{ execution: null }` quando nada está aberto). Todas dentro da fábrica
+  `createSessionsRouter` e condicionadas a `FEATURES.multiSessionWorkouts`.
+- `lib/errors.js`: novo `409 SESSION_ALREADY_ACTIVE` com `details.activeSessionId`.
+- `lib/workoutRules.js`: mensagens de `normalizeCreateSessionStatus` e
+  `assertExecutionStatusSupported` apontam para os endpoints de execução (o PATCH
+  genérico continua recusando `in_progress`/`paused`/`finished` com 422).
+
+**Semântica do cronômetro (servidor é a única fonte de verdade):**
+
+| Regra | Implementação |
+| --- | --- |
+| `started_at` imutável depois da largada | `started_at = COALESCE(started_at, ?)` |
+| Pausa corrente | `paused_at` preenchido só em `paused`; `NULL` fora de pausa |
+| Pausas encerradas | `paused_seconds` acumulado em `resume` e no `finish` |
+| Tempo final | `duration_seconds` calculado e persistido **somente** no `finish` |
+| Tempo efetivo em leitura | relógio de parede (`now - started_at`) menos `paused_seconds` e a pausa aberta |
+| Nenhum segundo gravado enquanto roda | fechar o navegador não pausa nem altera o treino |
+
+**Contrato de ações:** `planned` → `start`; `in_progress` → `pause`/`finish`;
+`paused` → `resume`/`finish`; `finished` → `finish` é **422** de propósito (o tempo
+persistido não pode mudar) e `canceled` não executa. Repetir a ação já aplicada
+(`start` em `in_progress`, `pause` em `paused`, `resume` em `in_progress`) devolve o
+estado atual com `changed: false`, **sem `UPDATE`**.
+
+**Concorrência e erros:** lock do usuário antes da sessão (ordem canônica
+`users → workouts`); na largada, a sessão `in_progress` concorrente é detectada dentro
+da transação (`active_user_id`) e responde `409 SESSION_ALREADY_ACTIVE` com o id
+conflitante; 1062 → 409 `SESSION_ALREADY_ACTIVE` (fallback via `uq_workouts_active_user`);
+1205/1213 → 409 `CONCURRENCY_CONFLICT`; id inválido → 400; sessão inexistente/de outro
+usuário → 404; ação fora de ordem → 422.
+
+**Correção do ícone principal da Biblioteca:** `lib/muscleIcons.js` ganhou
+`primaryMuscleGroupName(exercise)` — `primaryGroup` manda e `groups[0]` só é usado se o
+principal estiver ausente **ou** não tiver ícone mapeado (fallback para o primeiro grupo
+*mapeável*, nunca para um grupo sem desenho). `library-exercise-row.ejs`,
+`day-exercise-card.ejs`, `day-panel.ejs` e `exercise-item.ejs` passaram a usá-lo; os chips
+de grupo da Biblioteca continuam listando **todos** os grupos com seus próprios ícones.
+`routes/pages.js` injeta `primaryMuscleGroupName` nos renders (página e fragmento) e
+`routes/exercises.js` usa o mesmo mapa no registro rápido — desde a correção de 08/12/2026
+(D39) essa injeção é explícita via `lib/templateLocals.js`, não mais só `app.locals`.
+
+**Testes:** `test/workoutExecution.test.js` (regras puras),
+`test/executionService.test.js` (banco falso: ordem dos locks, `COALESCE`, acúmulo de
+pausa, congelamento no finish, noops sem `UPDATE`, 409/422/404/400/1062/1205,
+`getState`/`getCurrent`), casos de rota em `test/sessionsRouter.test.js` e casos de
+ícone em `test/sessionUi.test.js`. **`npm test` → 198 testes (197 passando + 1 skip
+gated)** no checkpoint; **199 testes (198 + 1 skip)** após o teste de paridade da §1.12.
+`node --test` nos quatro arquivos → 81/81. `node --check` OK.
+
+**Fora do escopo (5B.2):** cronômetro na interface, séries individuais na tela,
+contagem regressiva no cliente, pausa/retomada pelo usuário, exclusão de sessão
+`finished` (política) e **validação com MySQL real** dos quatro endpoints — nada disso
+foi exercitado contra o banco. Nenhuma migration, nenhuma escrita real, nenhum commit;
+`.env`, Docker e API Go intocados.
+### 1.11 Sessão de recuperação (08/12/2026) — HTTP 500 da Biblioteca, calendário e validação real
+
+**Causa exata do HTTP 500 em `/library`.** `ReferenceError: primaryMuscleGroupName is not
+defined`, disparado em `views/partials/library-exercise-row.ejs:3` (cadeia
+`pages/shell.ejs:39` → `pages/library.ejs:21` → `partials/catalog.ejs:21` →
+`partials/exercise-list.ejs:36`). O helper nasceu na 5B.1 (`lib/muscleIcons.js`, D38) e só
+chegava ao EJS por `app.locals` (`server.js:27`); a instância que respondia a página subiu
+em **07/12 21:48:59** (HEAD `178f320`, sem `primaryMuscleGroupName`), enquanto as partials
+foram alteradas em **08/12 19:31–19:32**. Fora de produção o EJS relê os templates do disco
+a cada request (`view cache` desligado), então o processo servia **partials novas com
+`app.locals` antigo** → `ReferenceError` → 500. `/` continuou 200 porque o dia estava vazio
+(o `forEach` de `day-panel.ejs` nunca chamava o helper); `/library` quebrou porque o catálogo
+tinha itens. Ou seja: não havia defeito de dados nem de regra de ícone — o defeito era a
+dependência implícita de um helper global em partials que o processo ainda não conhecia.
+
+**Correção (origem, sem mascarar exceções).**
+- `lib/templateLocals.js` (novo): `templateHelpers(appLocals)` define, num único lugar, o
+  contrato de helpers de template (`formatNumber`, `roleLabel`, `muscleIconGroup`,
+  `primaryMuscleGroupName`).
+- `routes/pages.js`: `buildPageLocals()` (exportado) monta os locals com esse bundle; `/`,
+  `/library`, `/day` e o caminho HTMX passam a usar o mesmo builder (o caso especial de `/`
+  e `/day` foi eliminado, `renderPage` já responde fragmento).
+- `routes/exercises.js`: os quatro renders de partial passam o bundle
+  (`exercise-list`, `exercise-detail`, `exercise-registration`, `exercise-detail-error`).
+- Nada de `try/catch`: se um helper faltar, o render falha alto.
+- **Instância da porta 3000 não foi interrompida** (roda `npm start` sem watcher desde
+  07/12 e precisa ser reiniciada pelo responsável para servir o código atual).
+
+**Teste de regressão.**
+`test/sessionUi.test.js` → “Biblioteca renderiza com os locals da rota, sem helper externo
+(regressão do 500)”: renderiza a cadeia real (`shell` → `pages/library` → `catalog` →
+`exercise-list` → `library-exercise-row`) com **exatamente** os locals de `buildPageLocals()`,
+sem o teste injetar helpers. Verificado que ele reproduz a falha original: removendo
+`primaryMuscleGroupName` do bundle, o teste falha com
+`ReferenceError … library-exercise-row.ejs:3` — o mesmo erro do 500 em produção.
+
+**Validação real (instância temporária, sem tocar na de 3000).** Servidor próprio em
+`127.0.0.1:3101` (`PORT`/`EXERCISES_API_URL` por variável de ambiente, `.env` e porta 3000
+intocados), MySQL real (`root@localhost:3307/treino`, somente leitura) e a API do repo
+(`mock-api`) em `:3055` porque o container `gymapi-1` passou a responder **401** a todas as
+requisições com o token do `.env` (ver §6.2). Status: `/health` 200, `/` 200, `/library` 200
+(46 KB, 25 exercícios), `/session` 200, `/library?search=supino` 200, `/library?group=Peitoral`
+200, `/exercises` 200, `/exercises/88` 200, `/exercises/88?mode=register` 200, `/day` 200.
+Chrome 158 headless via CDP: 1440, 768, 390 e 360 px, temas claro e escuro; Biblioteca com
+busca, chips de grupo, ícones por grupo principal e modal; navegação HTMX entre Treino e
+Biblioteca. Capturas em `/tmp/app-cal-*.png`, `/tmp/app-lib-*.png` e
+`/tmp/app-session-1440-light.png`.
+
+**Calendário — não há alteração de código posterior ao checkpoint aprovado.** Comparação de
+`229fd61` (checkpoint visual aprovado, §1) com `HEAD`: `views/partials/content.ejs` mantém o
+mesmo markup do seletor de semana (só ganhou `data-*`, o include `day-sessions` e os scripts
+da 5A.2.1) e `public/css/prumo.css` só mudou em `.group-tile.chosen→.is-active` e no bloco
+aditivo 5A.2.1 (linhas 807+); nenhuma regra de `.week`, `.training-calendar` ou `.home-grid`
+foi alterada. Medições com CDP a 1440 px comparando com o protótipo V46
+(`references/Prumo-prototipo-v46.html`): app `h=74 px`, `radius=26 px`, rótulo `11 px`,
+número `22 px`, `min-width=74 px`; V46 `h=56 px`, `radius=19 px`, rótulo `13 px`, número
+`20 px`, `min-width=0`. A diferença vem das regras legadas “V34/V35” em
+`public/css/prumo.css:668-677` (`.week.week-bubbles a{min-width:74px; border-radius:26px!important…}`),
+que **sobrescrevem** o seletor unificado da V46 porque ele está escrito para `<button>`
+(`html .home-grid .week.week-bubbles button{…}`, linhas 655-657) e o app usa `<a>`; essas
+regras já existiam em `229fd61` (introduzidas no commit `checkpoint deepseek`). Nenhum CSS
+novo foi aplicado à página nesta sessão, e a restauração de qualquer trecho depende do
+screenshot do estado atual, que ainda não foi enviado — **nada foi redesenhado**.
+
+**Pendências abertas por esta sessão.**
+1. Reiniciar a instância da porta 3000 (sem watcher) para servir o código atual.
+2. `gymapi-1` (`:3005`) recusa o token do `.env` com 401 em qualquer header (inclusive sem
+   header): a Biblioteca real cai no estado de erro do catálogo até as credenciais serem
+   corrigidas — fora do escopo permitido (não alterar `.env`, Docker ou API Go).
+3. Calendário: aguardando o screenshot do estado atual para decidir se as regras legadas
+   `668-677` devem ser neutralizadas para o `<a>` (mudança visual, exige autorização).
+4. Validação com MySQL real dos quatro endpoints de execução (5B.2, não iniciada).
+
+### 1.12 Fase 5B.1 — validação visual dos ícones de Antebraço/Pescoço e do botão "Concluir registro" (08/12/2026)
+
+**Ícone definitivo de Antebraço: A34.** A busca por um desenho mais legível passou por
+21 variantes (A35–A55: dedos alongados, palma curva, antebraço mais comprido e bandas
+musculares divididas) comparadas a 96 px (capa do registro), 35 px (card) e 300 px (zoom),
+com `stroke-width: 1.7`. As variantes de dedos alongados e bandas divididas ficaram
+"penteadas" no tamanho de card e a A55 vira um pente a 35 px; a **A34 — mão fechada com
+punho, dedos como traços e polegar saindo da lateral esquerda** — foi a única que se mantém
+reconhecível nas três escalas e foi mantida em `lib/muscleIcons.js` (`antebraco`) e em
+`views/partials/muscle-icon.ejs` (branch `antebraco`). Pescoço usa a versão com cabeça
+(`circle` r=2.8) e destaque cervical, no mesmo grid 24×24. O SVG continua duplicado entre a
+lib e o partial — agora protegido pelo teste de paridade descrito abaixo.
+
+**Botão "Concluir registro" centralizado.** O `.sheet-footer` base usa
+`justify-content: space-between` (pensado para rodapé com dois botões); como o rodapé do
+registro tem um rótulo único, a regra 5B.1 em `public/css/prumo.css:544-546`
+(`.quick-sheet .sheet-footer .primary{justify-content:center;text-align:center;padding-inline:22px}`)
+centraliza o texto. Medição por CDP (inserindo o partial no modal, como o HTMX faz):
+`justify-content: center`, folgas simétricas `118/118 px` a 390 px e `245/245 px` a 768 e
+1440 px, altura 50 px, sem overflow horizontal.
+
+**Medições de regressão (CDP, 08/12/2026).** `/library` a 360, 390, 768 e 1440 px, claro e
+escuro: 13 tiles de grupo com ícone de **31×31 px**, `stroke-width` 1.7, `scrollWidth` igual
+ao viewport (nenhum overflow). Modal de detalhe do exercício 95: tile 76×76 com ícone
+46×46 px a 1440 px e 64×64/40×40 a 390 px; capa do registro (`.quick-cover`) com ícone
+96×96 px a 390, 768 e 1440 px. Home `/`: seis ícones de 65 px, calendário intacto
+(7 dias, 168×74 px por dia a 1440 e 47×78 px a 390), sem overflow.
+
+**Testes.** Em `test/sessionUi.test.js` o caso dos SVGs anatômicos passou a exigir a
+assinatura da A34 (`M9.2 21Q9.4 17.2 …` mais `M12 7.7V2.2` e `M8.2 11 5.4 8.8`) e o novo
+`circle` do pescoço, rejeitando os traços da revisão 5A.2.2B. Novo teste
+“partial muscle-icon.ejs repete exatamente o desenho de lib/muscleIcons.js” percorre
+`muscleIconInventory` e compara o miolo do SVG nas duas fontes (ignorando apenas o
+fechamento de tags do modo HTML do EJS) — se alguém editar só um dos lados, o teste falha.
+**`npm test` → 199 testes (198 passando + 1 skip gated); 0 falhas.** `git diff --check`
+limpo, `node --check` OK.
+
+**Fora do escopo:** nenhuma alteração de comportamento, nenhum commit e nada da 5B.2
+(cronômetro, séries individuais na tela, validação dos endpoints com MySQL real).
+
+### 1.13 Revisão visual pontual — Treino e Biblioteca contra a V46 (11/12/2026)
+
+Correções **somente visuais** pedidas na revisão (`ajustes-design.md`), sem tocar em
+regras de negócio, banco, migrations, Docker, API Go, `.env` ou dependências.
+Nenhuma funcionalidade nova (favoritos continuam desabilitados) e nada da 5B.2.
+
+**Treino — calendário.** A V46 usa `<button>` de **56 px** (raio 19 px, gap 12 px,
+padding 7×10 px, rótulo 13 px/500, número 20 px em círculo 36×33 px). A aplicação usa
+`<a>` e as regras legadas `.week.week-bubbles a` (`prumo.css`, V34/V35) venciam o
+seletor da V46: **74 px** (≈32% mais alto), raio 26 px, rótulo 11 px e número 22 px/38 px.
+Bloco aditivo novo (escopo `@media(min-width:761px)` e `html .home-grid …>a`) reproduz a
+geometria da V46; entre 761–950 px aplica a compactação da V46 (gap 4 px, círculo 28 px,
+rótulo 11 px). Mobile (≤760 px) **não foi alterado** (já era 78 px/10 px/17 px como a V46).
+Estado selecionado passou a ser chapado (#c0d9e5 com borda #9cbfce) e o número em
+#02648e/#fff, como a V46; dark usa #174b62 e círculo #c0d9e5.
+
+**Treino — ícones.** Os cards usam o mesmo SVG anatômico da Biblioteca em 65 px. Em vez de
+alterar o mapa global (`svg.prumo-muscle-icon{stroke-width:1.7}`) ou os ícones aprovados,
+o traço foi reduzido **apenas** em `.home-exercises .home-ex-art>svg.prumo-muscle-icon`
+para **1.35** (e `.muscle-fill` para 0.65), que é a espessura nominal dos ícones na V46.
+Os ícones da Biblioteca (1.7) e o desenho A34/Antebraço e Pescoço permanecem intactos.
+
+**Biblioteca — botões.** O preflight do Tailwind zera `padding`/`border-radius` de
+`<button>`, o que deixava o controle de favoritos sem padding (18 px de altura) e os
+`ghost` como pílulas de 999 px. Agora: `Limpar filtros`/`Ver todos` com raio **10 px**
+(altura 42 px mantida), `♡ Favoritos` com `inline-flex`, `padding:12px 16px`, raio 10 px,
+altura 38 px (9 px no mobile, como a V46), fundo #e0eff5/#132a39 e `:disabled` a 78%;
+controles icônicos (`+` adicionar, `♡` da linha) continuam circulares/arredondados.
+
+**Biblioteca — “Estruturas envolvidas”.** A numeração usava `0<%= index + 1 %>`
+(010/011/012) e a coluna variava de 11,8 a 14 px, desalinhando o texto (x 461,4 → 463,5).
+Agora `String(index + 1).padStart(2, '0')` e CSS com `align-items:baseline`,
+`min-width:18px`, `flex:0 0 auto`, `font-variant-numeric:tabular-nums` e `p{flex:1;min-width:0}`;
+com 12 estruturas a coluna fica em 18 px e o texto sempre em x=467.
+
+**Biblioteca — “Adicionar ao treino”.** O `<button class="primary">` do `.sheet-footer`
+herdava `padding:0` do preflight: o texto encostava nas bordas. Ação principal recebeu
+`padding:12px 16px` (11×14 no mobile), raio 10 px, `gap:10px`, `min-height:50px` e
+`text-align:left`, preservando `space-between` (texto à esquerda, `+` à direita) e a
+centralização do “Concluir registro” (regra 5B.1 continua vencendo por especificidade).
+
+**Validação.** `npm test` → **201 testes (200 passando + 1 skip gated)**, incluindo novo
+caso de numeração em `test/sessionUi.test.js` (12 estruturas → `01…12`, nunca `010`) e um
+contrato de CSS em `test/clientIntegration.test.js`. `node --check` OK em todo o JS e
+`git diff --check` limpo. Instância própria em `127.0.0.1:3101` (MySQL real, leitura;
+API do repo em `:3055`; `.env` e porta 3000 intocados): `/health`, `/`, `/library`,
+`/session`, `/day`, `/exercises` (busca e grupo), `/exercises/88`, `?mode=register` e
+`/api/workouts` → **200**, sem erro de console. Chrome 158/CDP em **1440, 768, 390 e 360 px**
+e temas **claro, escuro e sistema** (com `prefers-color-scheme` emulado): sem overflow
+horizontal em nenhuma combinação. Medições 1440: dia **167,7×56** (era 167,7×74), rótulo
+**13 px** (era 11), número **20 px** (era 22), raio 19 px (era 26) — idêntico à V46;
+768: 94,6×56 com 11 px/17 px como a V46; 390/360 inalterados. Capturas antes/depois,
+protótipo e detalhe com 12 estruturas em
+`/home/carlos/backups/prumo/revisao-v46-20261211/` (49 PNGs).
+
+**Arquivos.** `public/css/prumo.css` (+102 linhas, bloco aditivo),
+`views/partials/exercise-detail.ejs` (numeração), `test/sessionUi.test.js` e
+`test/clientIntegration.test.js`. Sem commits, merge, push ou deploy.
+
+**Pendências.** Aprovação visual do responsável; a instância da porta 3000 serve estes
+ajustes sem reinício (CSS e parciais EJS são lidos do disco a cada requisição — nenhum
+módulo de rota/serviço carregado no boot foi alterado); 5B.2 e 5C seguem não iniciadas.
+
+### 1.14 Segunda rodada de refinamento visual — calendário e ícones (11/12/2026)
+
+Nova avaliação visual apontou duas divergências remanescentes. Correções **somente
+visuais**, no mesmo bloco aditivo de `public/css/prumo.css`; nada de negócio, banco,
+migrations, rotas, serviços, motor de execução, dependências ou 5B.2.
+
+**Calendário — espaçamento interno.** A geometria do dia já era 56 px/raio 19 px, mas o
+rótulo e o número apareciam nas extremidades do card. Causa: a regra legada
+`.week.week-bubbles a>span` (`prumo.css:678`) declara `margin:0 auto`; com margens
+automáticas dos dois lados, o espaço livre (≈36 px por lado) é consumido **antes** do
+`justify-content:center`, empurrando o número para a direita e o rótulo para a borda.
+Medição no DOM (1440): rótulo em x=117, número em x=190,3 → **vão de 48,4 px** (a V46 tem
+**12 px**), com `justify-content:center` correto e `margin-left:36,42px` residual no span.
+Correção: `margin:0!important` no `>a>span` do bloco aditivo. Depois: vão **12,0 px**,
+centro do conjunto deslocado **−0,01 px** em relação ao centro do card, rótulo/número
+idênticos à V46 (24,88 px de largura de rótulo, 36×33 px de círculo). Fonte conferida:
+`13px/500`, `letter-spacing:.015em` — a diferença de 2 px vista no protótipo era o
+protótipo aberto por `file://` sem `references/fonts` (caía em fallback); recapturado com
+as fontes reais, os valores coincidem exatamente.
+
+**Ícones do Treino — espessura.** O SVG da V46 (`references/Prumo-prototipo-v46.html:581`)
+**não declara `fill` nem `stroke`**: renderiza **silhueta preenchida** (`fill:#000`,
+`stroke:none`), ou seja, não tem traço nenhum. A aplicação usa o mesmo glifo como
+**contorno** (`stroke-width:1.7` global) e, no card, `viewBox 0 0 24 24` a 65 px
+(escala 2,708) → o valor nominal 1.35 rendia **3,66 px** de traço real, mais grosso que
+qualquer referência. Reduzido para **0.9** (e `.muscle-fill` 0.55) → **2,44 px**, −33%,
+na mesma faixa dos ícones da Biblioteca (1.7 a 31 px = 2,2 px). Escopo mantido em
+`.home-exercises .home-ex-art>svg.prumo-muscle-icon`: mapa global (1.7), ícones da
+Biblioteca, tamanho (65 px) e desenho dos glifos intocados. A alternativa de reproduzir a
+V46 literalmente (`fill:currentColor;stroke:none`) foi descartada: mudaria a linguagem
+visual aprovada e leria mais pesada, ao contrário do pedido de traço fino.
+
+**Validação comparativa (não só medições).** Harness próprio (`/tmp/v46ref/`) com o
+protótipo **copiado** para um diretório ao lado de `references/fonts` e `references/assets`,
+para render com as fontes reais. V46 e app capturados com o mesmo `Emulation` e recortes
+`Page.captureScreenshot` com `clip` (mesma escala) em 1440/768/390 e claro/escuro.
+Paridade medida (app = V46): vão rótulo→número 12/4 px (mobile = coluna, −24,8 px nos dois),
+largura do rótulo 24,88/21,05/18,41 px, número 36/28/31,19 px, `x` do número idêntico,
+`scrollWidth == innerWidth` em todas as combinações. Biblioteca reproduzida sem mudança
+(ícones 1.7 → 2,2 px efetivos, `favorite-toggle` 38,4 px/raio 10/`padding:12px 16px`,
+`ghost` raio 10). `npm test` → **201 (200 passando + 1 skip gated)**, `node --check` e
+`git diff --check` limpos. Porta 3000 confirmada servindo o novo CSS
+(`Content-Length:188322`, `Last-Modified 11/12 22:30 GMT`, marcadores `stroke-width:.9`
+e `margin:0!important` presentes). Capturas em `/tmp/shots/r2-*` e
+`cmp-cal-v46-app-1440.png`, `cmp-cal-antes-depois.png`, `r2-icon-sheet.png`.
+
+**Arquivos desta rodada.** `public/css/prumo.css` (2 declarações ajustadas + comentários),
+`test/clientIntegration.test.js` (contrato do novo traço e do `margin:0` do número).
+
+**Pendências.** Aprovação visual; commit em `redesign/prumo-v46` pendente; 5B.2 e 5C não
+iniciadas.
+
+
+
 
 ## 2. Arquitetura e serviços
 
@@ -281,7 +623,9 @@ Sem build step. Tailwind é configurado inline no shell, mapeando tokens para va
 | `services/sessionService.js` | **5A.1, inativo:** dia por `workout_date`, criação com lock do usuário + `sequence_in_day`, `notes`, leitura com entradas/séries, status limitado a `planned`/`canceled` e exclusão com política pendente para `finished` |
 | `services/entryService.js` | **5A.1/5A.2.1, inativo:** entradas por `position`, `exercise_name` obtido do catálogo (nunca do cliente), leitura/atualização/remoção isoladas por `user_id`; `null` diferencia sessão inexistente de sessão vazia; `createSessionWithEntry` cria a primeira sessão + entrada na mesma transação |
 | `services/setService.js` | **5A.1, inativo:** séries planejadas/realizadas, `set_number` com teto único, PATCH parcial de faixas, `completed` + `completed_at` coerentes e resumo derivado por entrada |
-| `lib/features.js` | Flags de funcionalidade; `multiSessionWorkouts = false` mantém `/api` desmontada e libera a escrita legada |
+| `services/executionService.js` | **5B.1:** `start`/`pause`/`resume`/`finish` com cronômetro do servidor (`started_at` via `COALESCE`, `paused_at`, `paused_seconds`, `duration_seconds` só no finish), idempotência (`changed: false` sem `UPDATE`), lock `users → workouts`, 409 `SESSION_ALREADY_ACTIVE` e leituras `getState`/`getCurrent` |
+| `lib/workoutExecution.js` | **5B.1:** regras puras de execução — máquina de estados, `parseInstant`, `secondsFromMs`/`clampSeconds` (INT UNSIGNED), `openPauseMs`, `accumulatePausedSeconds`, `effectiveDurationSeconds/Ms` e `executionState` |
+| `lib/features.js` | Flags de funcionalidade; `multiSessionWorkouts = true` desde a 5A.2.2B monta `/api` e deixa o caminho legado indisponível |
 | `lib/mysqlErrors.js` | Tradução de 1062 → 409 `CONFLICT` e 1205/1213 → 409 `CONCURRENCY_CONFLICT` |
 | `lib/workoutLocks.js` | Ordem canônica de locks `users → workouts → entries → sets` e cadeias `lockEntryChain`/`lockSetChain` |
 | `lib/errors.js` | `AppError` com códigos 400/404/409/422/503 e payload `{ error: { code, message } }` |
@@ -347,7 +691,7 @@ Base configurável por `EXERCISES_API_URL` (dev: mock; produção prevista: `htt
 | `routes/pages.js` | `GET /`, `/library`, `/evolution`, `/profile`, `/session`, `/day`, `/reference`; shell vs fragmento HTMX |
 | `routes/exercises.js` | `GET /exercises` (busca/filtro) e `GET /exercises/:id` (detalhe ou registro com `?mode=register`) |
 | `routes/workouts.js` | `POST /workouts/:date/entries`, `PATCH` e `DELETE /workouts/:date/entries/:exerciseId`; validação de data/ID/reps/carga; roteador **não montado** com o flag ativo |
-| `routes/sessions.js` | **5A.1/5A.2.1, inativo:** fábrica `createSessionsRouter` (dublês em teste) montada em `/api` só com o flag; sessões, entradas e séries em JSON/HTMX; `POST /workouts` aceita `exerciseId` para o primeiro treino atômico |
+| `routes/sessions.js` | Fábrica `createSessionsRouter` (dublês em teste) **ativa** em `/api` com o flag: sessões, entradas, séries e execução em JSON/HTMX; `POST /workouts` aceita `exerciseId` para o primeiro treino atômico; **5B.1:** `POST /workouts/:workoutId/start` (idem `pause`, `resume`, `finish`), `GET /workouts/:workoutId/execution` e `GET /execution/current` |
 
 ### 3.2 Views
 
@@ -404,7 +748,7 @@ Base configurável por `EXERCISES_API_URL` (dev: mock; produção prevista: `htt
 | `data/workouts.json` | JSON legado (não usado pelo app atual) |
 | `references/AGENTS.md` | Regras permanentes e sequência macro de migração |
 | `references/PHASE-5A-UI-PROPOSAL.md` | Proposta/registro da UI 5A.2.1: decisões D29–D35, seletor, criação, primeiro treino atômico, persistência localStorage, contrato JSON/HX-Trigger, componentes, limites e checklist 5A.2.2 |
-| `test/` | Suíte `node:test` (regras, gate, locks, erros MySQL, configuração UTC, serviços, dashboard, contrato `/api`, renderização EJS e cliente); `npm test` — **142 testes (141 passando + 1 integração gated)**; `test/transitionIntegration.test.js` só roda no schema isolado com `PRUMO_TRANSITION_TEST=1` |
+| `test/` | Suíte `node:test` (regras, gate, locks, erros MySQL, configuração UTC, serviços, execução, dashboard, contrato `/api`, renderização EJS, cliente e ícones anatômicos); `npm test` — **198 testes (197 passando + 1 integração gated)**; `test/transitionIntegration.test.js` só roda no schema isolado com `PRUMO_TRANSITION_TEST=1` |
 | `references/Prumo-prototipo-v46.html` | Fonte de verdade visual |
 | `references/Prumo_Estudo_UI_UX_V46.pdf` | Estudo de produto/UX |
 | `references/assets/`, `references/fonts/` | Assets e fontes originais (não alterar) |
@@ -451,7 +795,19 @@ Base configurável por `EXERCISES_API_URL` (dev: mock; produção prevista: `htt
 - Controles de funcionalidades futuras ficam visíveis, porém desabilitados (`disabled`, `aria-disabled="true"`, `title`): “Minhas rotinas”, “Repetir treino”, “Salvar rotina”, “Finalizar”, “+ Adicionar série”, “Favoritos” e filtro de “Equipamento”.
 - Nenhum usuário, histórico, meta ou indicador fictício é exibido.
 
-### 4.6 Correções visuais aprovadas nesta sessão
+### 4.6 Execução de treino — backend (5B.1)
+
+| Item | Estado |
+| --- | --- |
+| `POST /api/workouts/:workoutId/start` | Grava `started_at` uma única vez (`COALESCE`) e `status = in_progress`; recusa com 409 `SESSION_ALREADY_ACTIVE` se outra sessão estiver em andamento |
+| `POST .../pause` | `status = paused` + `paused_at`; repetir é noop (`changed: false`) |
+| `POST .../resume` | Acumula a pausa em `paused_seconds`, limpa `paused_at` e volta para `in_progress` |
+| `POST .../finish` | Acumula pausa aberta, congela `duration_seconds` e grava `finished_at`; sessão já finalizada → 422 |
+| `GET /api/workouts/:workoutId/execution` | Estado calculado no servidor (relógio de parede, pausas e tempo efetivo) |
+| `GET /api/execution/current` | Sessão em andamento (ou a pausa mais recente) e `null` quando nada está aberto |
+| Interface | **Não existe ainda**: nenhum botão de iniciar/pausar/finalizar na tela; cronômetro visual e séries individuais ficam na 5B.2 |
+
+### 4.7 Correções visuais aprovadas (Fase 3) e ícone principal da Biblioteca (5B.1)
 
 | Correção | Implementação | Resultado medido |
 | --- | --- | --- |
@@ -459,6 +815,7 @@ Base configurável por `EXERCISES_API_URL` (dev: mock; produção prevista: `htt
 | “Ver todos” muito próximo dos cards de grupos | `.library-groups-heading{margin-bottom:12px}` (valor da V46) | Gap de 0 → 12 px em 1440 e 390, claro e escuro; botão mantém 42 px de altura |
 | Preservação do desktop/tablet | Override só em ≤ 760 px | 1440: semana 168 px/dia (altura 86); 768: 92 px/dia |
 | Cores/highlight | Sem alteração de cores | Claro: círculo azul `#02648e` com número branco; escuro: círculo claro com número branco; raio 50% |
+| Ícone da Biblioteca trocava o grupo principal (5B.1) | `primaryMuscleGroupName(exercise)` em `lib/muscleIcons.js`: `primaryGroup` tem prioridade; `groups[0]` só entra se o principal faltar ou não tiver ícone, e o fallback escolhe o primeiro grupo **mapeável** | Cards do dia, itens da Biblioteca, linhas do catálogo e registro rápido mostram o ícone do grupo principal; chips de grupo continuam exibindo todos os grupos com seus próprios ícones |
 
 ## 5. Funcionalidades pendentes
 
@@ -467,7 +824,7 @@ Base configurável por `EXERCISES_API_URL` (dev: mock; produção prevista: `htt
 | Modelagem MySQL | **Fases 4A e 4B concluídas**: modelo/SQL/runner revisados; expansão `0001`–`0002` aplicada em 06/12/2026 com backups pré/pós verificados e validação estrutural. Pendente: serviços/rotas + transição (5A), execução/séries (5B) e contração (5C) | Fases 5A, 5B e 5C + autorização explícita |
 | Fluxos de escrita | **Validação funcional completa** de `POST`/`PATCH`/`DELETE`: persistência real, erros 400/404/500, concorrência, transações, swaps OOB, estados de carregamento | Fases 5A/5B |
 | Treino | Séries individuais (hoje há um único registro por exercício/dia) e edição de múltiplas séries | 4B + 5A/5B |
-| Execução de treino | Cronômetro geral/descanso, pausa/retomada, progresso, finalização | 5A/5B |
+| Execução de treino | **Backend pronto (5B.1):** start/pause/resume/finish, cronômetro autoritativo e 409 de concorrência, cobertos por testes com duplos. **Pendente (5B.2):** cronômetro geral/descanso na tela, séries individuais na UI, progresso, política de exclusão de sessão `finished` e validação dos endpoints com MySQL real | 5B.2 + autorização |
 | Rotinas | Criar/editar/aplicar rotinas, “Repetir treino”, “Salvar rotina”, contagem de rotinas | 4B + 5A/5B + Fase 6 |
 | Biblioteca | Favoritos persistentes | 4B + 5A + Fase 6 |
 | Biblioteca | Filtro por equipamento | Contrato da API Go (não expõe equipamento) |
@@ -477,7 +834,7 @@ Base configurável por `EXERCISES_API_URL` (dev: mock; produção prevista: `htt
 | Qualidade | Testes automatizados, auditoria de acessibilidade, cross-browser, performance | Fase 9 |
 | Produção | Atualização de imagem Docker, deploy/publicação | Fases 9/10, bloqueadas até autorização |
 
-> **Registro obrigatório:** a Fase 4B **aplicou somente a expansão** (`0001`/`0002`) após backup verificado e encerrou com backup pós-expansão também verificado; a transição e a contração **não foram executadas**. A estrutura nova foi validada por leitura e o app atual por GET/HTMX, mas os fluxos de escrita **ainda necessitam de validação funcional completa** e os novos recursos só funcionarão após a adaptação dos serviços/rotas (5A) e a execução (5B). Não declarar essas frentes como concluídas.
+> **Registro obrigatório:** a Fase 4B **aplicou somente a expansão** (`0001`/`0002`); a 5A.2.2B executou a transição (`1001`–`1003`) após backup verificado. A contração `2001` **não foi executada** e continua na 5C. A 5B.1 entregou apenas o **backend** de execução, validado por testes com duplos: nenhum endpoint de execução foi exercitado contra o MySQL real e a interface de cronômetro/séries não existe. Não declarar a Fase 5B concluída nem os fluxos de escrita como validados de ponta a ponta.
 
 ## 6. Validações realizadas e limitações
 
@@ -499,9 +856,16 @@ Base configurável por `EXERCISES_API_URL` (dev: mock; produção prevista: `htt
 - **Checkpoint — saúde e dados:** `/health`, `/`, `/library` e `/day` responderam 200; contagens permaneceram 1 usuário / 1 treino / 3 entradas / 2 migrations; as 7 tabelas funcionais novas permaneceram vazias.
 - **Não houve** alteração de Docker, API Go, dependências ou configurações sensíveis. Os arquivos de schema/migrations e o runner foram apenas editados no repositório.
 
+- **5B.1 — testes de execução:** `npm test` → **198 testes (197 passando + 1 skip gated)**; `node --test test/workoutExecution.test.js test/executionService.test.js test/sessionsRouter.test.js test/sessionUi.test.js` → **81/81 passando**. Cobrem a máquina de estados, idempotência sem `UPDATE`, `COALESCE` de `started_at`, acúmulo de `paused_seconds`, congelamento de `duration_seconds`, ordem de locks `users → workouts`, 400/404/409/422 e os erros MySQL 1062/1205. `node --check` OK nos arquivos novos.
+- **Sessão de recuperação (08/12/2026) — HTTP 500 e validação real:** causa provada por stack trace do 500 (`ReferenceError: primaryMuscleGroupName is not defined` em `library-exercise-row.ejs:3`) + `ps`/`stat` (processo de 07/12 21:48 × partials de 08/12 19:31). Correção em `lib/templateLocals.js`, `routes/pages.js` e `routes/exercises.js`; teste de regressão novo em `test/sessionUi.test.js` (verificado falhando antes da correção). `npm test` → 198 (197 + 1 gated); `node --check` OK em 9 arquivos; `git diff --check` limpo. Instância temporária em `:3101` (MySQL real, leitura; API do repo em `:3055`) com `/health`, `/`, `/library`, `/session`, `/library?search=`, `/library?group=`, `/exercises`, `/exercises/:id`, `?mode=register` e `/day` todos 200; Chrome 158 via CDP em 1440/768/390/360 px, claro e escuro. Nenhuma escrita no schema `treino`, nenhuma migration, nenhum commit.
+- **5B.1 — validação visual dos ícones e do rodapé do registro (08/12/2026):** Chrome 158 via CDP, partial inserido no modal como o HTMX faz. `/library` em 360/390/768/1440 px (claro e escuro): 13 tiles com ícone **31×31 px**, `stroke-width: 1.7`, `scrollWidth` = viewport (sem overflow). Detalhe do exercício 95: tile 76×76 + ícone 46×46 px a 1440 e 64×64/40×40 a 390. Capa do registro: ícone 96×96 px a 390/768/1440. Botão "Concluir registro": `justify-content: center`, folgas simétricas 118/118 px (390) e 245/245 px (768/1440). Home `/`: calendário com 7 dias (168×74 px a 1440; 47×78 px a 390) e seis ícones de 65 px, sem overflow. `npm test` → **199 (198 + 1 gated)**, `git diff --check` limpo.
+- **5B.1 — escopo:** nenhuma conexão com MySQL real, nenhuma migration, nenhum DML, nenhum commit; `.env`, Docker e API Go não foram tocados. O ícone principal da Biblioteca e os ícones anatômicos foram validados por render de partials em teste e por medição de DOM/`getBoundingClientRect` no navegador.
+
 ### 6.2 Limitações
 
-- **Sem suíte de testes automatizados** no projeto (não há arquivos `*test*`/`*spec*`).
+- **Suíte automatizada parcial:** existe `npm test` (`node --test`) com 198 testes, concentrados em regras/serviços/rotas e render de partials com duplos. **Não há testes de integração com MySQL real** para execução (start/pause/resume/finish), nem testes de navegador automatizados; a validação real dos quatro endpoints continua na 5B.2.
+- **API Go local recusando credenciais (08/12/2026):** o container `gymapi-1` (`:3005`) responde **401** em `/api/v1/exercises` e `/api/v1/muscles/groups` com o token do `.env`, e também sem header e com outros nomes de header testados. Por isso a validação visual desta sessão usou a API do próprio repositório (`mock-api`, `:3055`) numa instância temporária, sem alterar `.env`. Sem credencial válida, a Biblioteca real e as telas de detalhe caem no estado de erro do catálogo (`A API de exercícios respondeu com status 401`). Corrigir isso exige mexer em `.env`/API Go, fora do escopo autorizado.
+- **Instância da porta 3000 desatualizada:** roda `npm start` (sem watcher) desde 07/12 e por isso servia partials novas com `app.locals` antigo (causa do 500). Precisa ser reiniciada para servir o código atual; não foi interrompida por esta sessão.
 - **Expansão MySQL validada; transição/contração pendentes**: a Fase 4B executou somente `0001`/`0002` e validou o DDL no MySQL 8.4. O backfill, a troca de unicidades, `position NOT NULL` e a remoção dos agregados continuam dependentes da 5A/5C.
 - **Schema definitivo incompatível com o código atual**: `workoutStore.js` ainda usa `reps`/`weight_kg`/`done` e a unicidade por exercício/dia; a transição 1003 e a contração 2001 não podem rodar antes da Fase 5A/5B.
 - **Aceitação parcial no MySQL**: a coluna VIRTUAL e as constraints da expansão foram aceitas; backfill e constraints de transição ainda precisam de validação real na 5A.
@@ -588,25 +952,28 @@ Smoke test manual mínimo:
 - Quatro bugs reais corrigidos (404 de catálogo, `set_number` concorrente, timing da restauração e contador da Biblioteca). Detalhes/evidências em §1.8.
 - Schema `treino`, flag principal, `.env`, Docker e app da porta 3000 intocados; schema isolado preservado.
 
-*5A.2.2B (pendente — exige autorização explícita)*
-Checklist técnico (não executar sem autorização):
-1. Checkpoint do código e confirmação da branch.
-2. Parar escritores antigos e identificar registros legados de teste.
-3. Backup novo do schema `treino` e verificação; preservar os backups anteriores.
-4. Limpar **somente** registros de teste confirmados, preservando o usuário existente.
-5. Executar `transition/1001`–`1003` na ordem, com `--confirm-transition`, no schema principal.
-6. Validar schema (colunas, índices, FKs, CHECKs, `position NOT NULL` e unicidades).
-7. Ligar `FEATURES.multiSessionWorkouts = true` em mudança revisada.
-8. Testar leitura/escrita reais, concorrência, primeiro treino, sessões adicionais e Biblioteca.
-9. Validar a interface em claro/escuro/sistema, mobile/tablet/desktop e sem dependência de `2001`.
-10. Definir recuperação conjunta schema+dados+código; **voltar o flag para `false` não é rollback seguro** após a transição.
-11. Aposentar gradualmente `workoutStore.js` somente depois de a UI nova cobrir todos os fluxos; `2001` fica para a 5C.
-
-**Ponto de atenção:** ativar o flag antes de `1001`–`1003` faria a leitura/escrita nova usar `sequence_in_day`/`position` ainda não migrados; executar `2001` antes do flag não é necessário e remove colunas que o legado ainda usa.
+*5A.2.2B (concluída em 08/12/2026)*
+- Escritores interrompidos, backup definitivo verificado, limpeza transacional apenas do fixture
+  legado (`workout_id=4`, entradas `4–6`) e `1001`–`1003` aplicadas no schema `treino`.
+- Estrutura validada (11 tabelas, 5 migrations, `position NOT NULL`, unicidades, VIRTUAL, CHECKs,
+  FKs, preferências e colunas legadas); `2001` pendente.
+- `FEATURES.multiSessionWorkouts = true`; app reiniciada sem watcher e validada com MySQL/API Go
+  reais, navegador responsivo/temas e nenhum fixture remanescente.
+- Detalhes e evidências em §1.9; recuperação em `references/DATABASE.md` §9.4. **Voltar o flag para
+  `false` não é rollback seguro** após a transição. `2001` fica para a 5C.
 
 **5B — execução de treino e séries**
-- Implementar séries, carga, repetições, conclusão, cronômetros, pausa/retomada e finalização.
-- Exercitar os fluxos de escrita com MySQL real e confirmar persistência/retomada.
+
+*5B.1 (concluída em 08/12/2026, backend e validada por testes)*
+- `lib/workoutExecution.js` (regras puras) + `services/executionService.js` (start/pause/resume/finish, `getState`, `getCurrent`) e seis rotas em `/api` (`/workouts/:id/start|pause|resume|finish`, `/workouts/:id/execution`, `/execution/current`).
+- Cronômetro exclusivamente do servidor: `started_at` via `COALESCE`, `paused_at` para a pausa corrente, `paused_seconds` acumulado e `duration_seconds` congelado só no `finish`.
+- Idempotência real (`changed: false` sem `UPDATE`), 409 `SESSION_ALREADY_ACTIVE` na largada concorrente, 1062/1205/1213 → 409 (nunca 500), 400/404/422 nos casos de borda.
+- `npm test` → 198 testes (197 passando + 1 skip gated); nenhuma conexão com MySQL real, nenhuma migration, nenhum commit.
+
+*5B.2 (não iniciada — depende de autorização)*
+- Interface de execução: acionar start/pause/resume/finish pela tela, cronômetro derivado dos timestamps do servidor, séries individuais (carga/reps/conclusão) e progresso da sessão.
+- Exercitar os quatro endpoints com MySQL real e confirmar persistência, retomada após recarregar e concorrência real entre abas.
+- Definir a política de exclusão de sessão `finished` (hoje 422, D28) antes da 5C.
 
 **5C — contração**
 - Só após a 5B validada, backup verificado e autorização específica, executar `contraction/2001` com `--confirm-contraction`.
@@ -614,7 +981,7 @@ Checklist técnico (não executar sem autorização):
 
 O procedimento de backup, execução e recuperação está em `references/DATABASE.md` (§7, §8 e §9).
 
-### 7.5 Decisões das Fases 4A/4B e pendências
+### 7.5 Decisões das Fases 4A/4B/5A/5B.1 e pendências
 
 Decisões registradas em `references/DECISIONS.md` (D15–D23):
 
@@ -624,7 +991,14 @@ Decisões registradas em `references/DECISIONS.md` (D15–D23):
 - Rotinas em `routines`/`routine_entries`/`routine_sets`, sem vínculo destrutivo com o histórico.
 - Favoritos e preferências por usuário; metas apenas calculáveis (`strength`, `frequency`, `volume`, `consistency`).
 - Timestamps em UTC (`DATETIME(3)`) e `workout_date` como dia local.
-- A expansão `0001`/`0002` foi aplicada em 06/12/2026; transição e contração permanecem não executadas. O seed atual contém dados pessoais e não é distribuível.
+- A expansão `0001`/`0002` foi aplicada em 06/12/2026 e a transição `1001`–`1003` em 08/12/2026; a contração permanece não executada. O seed atual contém dados pessoais e não é distribuível.
+
+Decisões da 5B.1 (D37/D38/D39):
+
+- Execução autoritativa no servidor: `start`/`pause`/`resume`/`finish` em endpoints dedicados, `started_at` via `COALESCE`, `duration_seconds` só no `finish`, idempotência sem `UPDATE` e `409 SESSION_ALREADY_ACTIVE` na largada concorrente.
+- `PATCH /api/workouts/:id` continua recusando status de execução (422), porque só os endpoints de execução controlam timestamps.
+- O ícone de exercício/entrada representa o `primaryGroup` (fallback para o primeiro grupo mapeável); os chips da Biblioteca continuam listando todos os grupos.
+- Helpers de template são entregues por contrato explícito (`lib/templateLocals.js` + `buildPageLocals()`), não apenas por `app.locals` — ver D39.
 
 Ainda em aberto:
 
@@ -632,6 +1006,10 @@ Ainda em aberto:
 - Autenticação/login e isolamento multiusuário — previstos para a Fase 8; até lá, usa-se `DEFAULT_USER_ID`.
 - Momento exato da transição/contração e tratamento de dados de teste — Fases 5A/5C, com autorização.
 - Mídia/demonstração de exercícios — depende do contrato da API.
+- **5B.2:** interface de execução (cronômetro, séries, progresso), validação dos endpoints com MySQL real e política de exclusão de sessão `finished` — exige autorização específica.
+- **Reiniciar a instância da porta 3000** para que ela sirva o código atual (o 500 vinha dela).
+- **Credenciais da API Go** (`gymapi-1`, `:3005`) recusadas com 401 — depende do responsável pelo `.env`/API.
+- **Calendário:** aguardando o screenshot do estado atual para comparar com o checkpoint aprovado e decidir, com autorização, se as regras legadas de `prumo.css:668-677` devem ser neutralizadas para o `<a>` da semana.
 
 ### 7.6 Regras de ouro
 

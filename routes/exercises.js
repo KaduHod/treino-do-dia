@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { normalizeDate } from '../lib/dates.js';
+import { templateHelpers } from '../lib/templateLocals.js';
 import { buildDayView, buildStatsView } from '../services/dashboard.js';
 import { getExercise } from '../services/exerciseApi.js';
 
@@ -43,6 +44,7 @@ router.get(
     const onLibrary = new URL(currentUrl || 'http://localhost/').pathname === '/library'
       || req.get('HX-Target') === 'exercise-list';
     res.render('partials/exercise-list', {
+      ...templateHelpers(req.app.locals),
       view,
       onLibrary,
     });
@@ -66,6 +68,7 @@ router.get(
 
     if (!Number.isInteger(exerciseId) || exerciseId <= 0) {
       return res.render('partials/exercise-detail-error', {
+        ...templateHelpers(req.app.locals),
         view,
         exerciseId,
         message: 'Identificador de exercício inválido.',
@@ -77,18 +80,28 @@ router.get(
       const registered = view.registeredIds.has(exercise.id);
       const entry = findViewEntry(view, exercise.id, entryId);
       if (req.query.mode === 'register') {
-        const rawGroup = exercise.groups.find((name) => req.app.locals.muscleIconGroup(name));
+        // Mesma regra da Biblioteca: o ícone segue o grupo PRINCIPAL.
+        const iconGroup = req.app.locals.primaryMuscleGroupName(exercise);
         return res.render('partials/exercise-registration', {
+          ...templateHelpers(req.app.locals),
           view,
           exercise,
           entry,
           registered,
-          registrationIconGroup: rawGroup ? req.app.locals.muscleIconGroup(rawGroup) : '',
+          registrationIconGroup: iconGroup ? req.app.locals.muscleIconGroup(iconGroup) : '',
         });
       }
-      return res.render('partials/exercise-detail', { view, exercise, entry, registered, onLibrary });
+      return res.render('partials/exercise-detail', {
+        ...templateHelpers(req.app.locals),
+        view,
+        exercise,
+        entry,
+        registered,
+        onLibrary,
+      });
     } catch (error) {
       res.render('partials/exercise-detail-error', {
+        ...templateHelpers(req.app.locals),
         view,
         exerciseId,
         message: error.message,

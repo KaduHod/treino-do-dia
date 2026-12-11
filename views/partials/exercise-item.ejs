@@ -5,7 +5,8 @@
   <%- typeof oob !== 'undefined' && oob ? 'hx-swap-oob="outerHTML"' : '' %>
 >
   <button type="button" class="prumo-library-art" hx-get="/exercises/<%= exercise.id %>?<%= modalQuery %>" hx-target="#exercise-modal" hx-swap="innerHTML" aria-label="Ver detalhes de <%= exercise.name %>">
-    <% if ((exercise.groups || []).length === 1 && muscleIconGroup(exercise.groups[0])) { %><%- include('muscle-icon', { group: exercise.groups[0] }) %><% } else { %><span class="prumo-placeholder-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h3m10 0h3M7 5v6m10-6v6M4 16h3m10 0h3M7 13v6m10-6v6"></path></svg></span><% } %>
+    <%# O ícone representa o grupo PRINCIPAL (primaryGroup), não groups[0]. %>
+    <%- include('muscle-icon', { group: primaryMuscleGroupName(exercise) }) %>
   </button>
   <div class="prumo-library-card-body">
     <div class="prumo-library-groups"><% (exercise.groups || []).forEach(function (group) { %><span><%- include('muscle-icon', { group }) %><%= group %></span><% }) %><% if (!exercise.groups?.length) { %><span>Grupo não informado</span><% } %></div>

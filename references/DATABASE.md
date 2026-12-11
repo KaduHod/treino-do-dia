@@ -1,15 +1,18 @@
-# Banco de dados — Prumo (Fase 4B — expansão aplicada + checkpoint)
+# Banco de dados — Prumo (Fase 5A concluída — transição aplicada)
 
-> **Estado atual:** as fases 00–04B estão concluídas; a Fase 4B foi encerrada
-> em 06/12/2026. Foram aplicadas somente `expansion/0001_expand_session_core.sql`
-> e `expansion/0002_expand_user_features.sql`, após backup completo verificado.
-> O schema `treino` tem 11 tabelas; os dados legados foram preservados.
-> `transition/1001`–`1003`, `contraction/2001` e `baseline` **não** foram
-> executados no schema principal. A **5A.2.2A** executou `1001`–`1003` somente
-> em `treino_transition_test` (schema isolado preservado) e manteve `2001`
-> pendente; `treino` continua com apenas `0001`/`0002`. O checkpoint de
-> encerramento da 4B gerou também um backup pós-expansão, registrado no §0 e no
-> §9.1.2.
+> **Estado atual (08/12/2026):** as fases 00–04B, a **5A** e a **5B.1** (backend de execução) estão concluídas.
+> O schema `treino` tem 11 tabelas e cinco migrations aplicadas:
+> `expansion/0001`–`0002` e `transition/1001`–`1003`. `position` é `NOT NULL`,
+> a unicidade tripla e a unicidade por posição estão ativas, `active_user_id` é
+> VIRTUAL e as preferências padrão existem. `contraction/2001` e `baseline`
+> **não** foram executados; `reps`, `weight_kg` e `done` foram preservados.
+> A **5A.2.2A** ensaiou a transição em `treino_transition_test`; a **5A.2.2B**
+> executou o procedimento definitivo em `treino`, removeu o fixture legado,
+> ativou a flag e validou a aplicação com MySQL/API Go/browser reais. O banco
+> final tem 1 usuário, 0 treinos, 0 entradas, 0 séries e 1 preferência.
+> A **5B.1** implementou `start`/`pause`/`resume`/`finish` sobre as colunas de
+> execução (§3.2.1) **sem nenhuma alteração de schema** e sem exercitar o banco
+> real — a validação real e a interface pertencem à 5B.2.
 
 Ambiente de referência: MySQL 8.4.13, InnoDB, `utf8mb4`, schema `treino`,
 horários do banco em UTC. O catálogo de exercícios permanece exclusivamente
@@ -67,7 +70,31 @@ O schema `treino` não foi restaurado, alterado por DDL/DML nem teve migrations 
   exclusivo `(workout_id, exercise_id)`, `active_user_id` VIRTUAL, preferências padrão e colunas
   legadas `reps`/`weight_kg`/`done` preservadas.
 - Integração/concorrência/browser reais: ver `HANDOFF.md` §1.8. A transição definitiva em `treino`
-  pertence à **5A.2.2B** e exige autorização explícita.
+  foi executada na **5A.2.2B** (ver §0.2).
+
+### 0.2 Transição definitiva e ativação (5A.2.2B)
+
+Executada em 08/12/2026, com autorização explícita, escritores parados (watcher e app da porta
+3000 encerrados; MySQL, Docker e API Go mantidos) e backup verificado.
+
+- Backup: `/home/carlos/backups/prumo/treino-pre-transition-20261208T004211Z.sql` (21.486 bytes,
+  modo `600`, SHA-256 `c679623a93fa13f7f715815d12cfd3d7efa7446568eb5afabe489d858a4f2a38`,
+  sidecar `.sql.sha256`, 11 `CREATE TABLE`, 4 `INSERT`, marcador de conclusão e somente
+  `0001`/`0002` em `schema_migrations`). Backups anteriores preservados; nenhum restaurado.
+- Limpeza: `workout_id=4` e entradas `4,5,6` removidos em transação, após confirmar que eram os
+  únicos dados de treino. Usuário `id=1` preservado; nenhuma série fictícia; `AUTO_INCREMENT`
+  não foi reiniciado nem `TRUNCATE` foi usado.
+- Migrations: `1001`–`1003` aplicadas com `--confirm-transition`; `2001` pendente. Checksums
+  registrados em `schema_migrations` e iguais aos arquivos.
+- Estrutura validada: 11 tabelas, 5 migrations, `position NOT NULL`, unicidade
+  `(workout_id, position)`, índice não exclusivo `(workout_id, exercise_id)`, unicidade
+  `(user_id, workout_date, sequence_in_day)`, `active_user_id` VIRTUAL + `uq_workouts_active_user`,
+  CHECKs/FKs válidos, preferências `system/kg/60/1/pt-BR/UTC` e colunas legadas preservadas.
+- Ativação: `FEATURES.multiSessionWorkouts = true`; aplicação reiniciada com `npm start` (sem
+  watcher), conectada a `treino`; `/health`, `/`, `/library` e `/api/workouts` 200, `/workouts`
+  legado 404. Testes reais de sessão/entrada, navegador e limpeza dos fixtures `7–9`.
+- Recuperação: o backup acima é o ponto pré-transição; ver §9.4. Voltar apenas a flag para `false`
+  não é rollback seguro.
 
 ## 1. Modelo definitivo
 
@@ -404,8 +431,35 @@ O backend deve usar `GREATEST(0, ...)` para nunca persistir duração negativa e
 deve fazer a atualização com `WHERE id = ? AND status IN (...)` para evitar
 transições concorrentes inválidas. O cronômetro deve resistir a atualização da
 página, fechamento do navegador, reinício da aplicação e requisições
-concorrentes porque o estado está no banco, não apenas no cliente. **O
-cronômetro não é implementado até a Fase 4B.**
+concorrentes porque o estado está no banco, não apenas no cliente.
+
+### 3.2.1 Implementação real (5B.1)
+
+O desenho acima foi implementado em `lib/workoutExecution.js` (regras puras) e
+`services/executionService.js`, com cálculos em JavaScript no servidor e escrita
+parametrizada (nada de `NOW()`/`TIMESTAMPDIFF` no SQL):
+
+| Ação | `UPDATE workouts` efetivo |
+| --- | --- |
+| `start` | `status='in_progress'`, `started_at = COALESCE(started_at, ?)`, `paused_at=NULL`, `finished_at=NULL` |
+| `pause` | `status='paused'`, `paused_at=?` |
+| `resume` | `status='in_progress'`, `paused_at=NULL`, `paused_seconds=acumulado` |
+| `finish` | `status='finished'`, `finished_at=?`, `paused_at=NULL`, `paused_seconds=acumulado`, `duration_seconds=tempoAtivo` |
+
+Diferenças conscientes em relação ao esboço acima:
+
+- **Sem `WHERE status IN (...)`:** a serialização vem de `SELECT ... FOR UPDATE` na linha do
+  usuário e depois na da sessão (ordem `users → workouts`), com a máquina de estados validada
+  antes da escrita. É a mesma proteção contra transição concorrente, com a vantagem de devolver
+  422/409 descritivos em vez de `affectedRows = 0` silencioso.
+- **`GREATEST(0, …)` em JS:** `effectiveDurationMs` nunca devolve negativo e `secondsFromMs`
+  arredonda e satura em `INT UNSIGNED` (4294967295) antes de gravar.
+- **`duration_seconds` só no `finish`:** durante a execução nada é atualizado por segundo; a
+  leitura (`GET /workouts/:id/execution`) recalcula `now - started_at - paused_seconds - pausaAberta`.
+- **Idempotência:** repetir a ação já aplicada devolve `changed: false` **sem** `UPDATE`; `finish`
+  em sessão `finished` é 422 para não reescrever o tempo persistido.
+- **Pausa corrente × acumulada:** `paused_seconds` só cresce em `resume`/`finish`
+  (`accumulatePausedSeconds`); nunca é recalculado a partir de `started_at`.
 
 ### 3.3 Geração segura de `sequence_in_day`
 
@@ -660,6 +714,12 @@ foi executada.
   `reps`/`weight_kg`/`done` apenas na 5C, após a 5B validada. Com o flag ligado,
   `server.js` deixa de montar o roteador legado e `workoutStore`/importador
   recusam escrita por data/exercise_id (409 `LEGACY_WRITE_DISABLED`).
+- **Leitura sob REPEATABLE READ (revisão 5A.2.2B):** `set_number` usa
+  `MAX(...) FOR UPDATE` (current read) porque `lockEntryChain` faz uma leitura simples anterior.
+  `sequence_in_day` e `position` são calculados depois do lock do usuário/sessão; a primeira leitura
+  dessas transações é um locking read e o read view da leitura simples é criado após a espera, já
+  vendo o commit anterior. O lock pai serializa os writers; as unicidades continuam sendo a
+  proteção final. A concorrência real foi validada no schema isolado.
 
 Consultas de diagnóstico antes da transição (somente leitura):
 
@@ -691,6 +751,11 @@ Pré-requisitos: expansão completa, serviços/rotas adaptados e validados,
 backup novo antes da limpeza, aplicação antiga parada e autorização explícita.
 A execução é separada e exige confirmação adicional:
 `npm run db:migrate:transition -- --confirm-transition`.
+
+**Execução 5A.2.2B (08/12/2026):** `1001`–`1003` aplicadas no schema `treino` com escritores
+parados e backup verificado; `2001` permanece pendente. Resultado: 11 tabelas, 5 migrations,
+`position NOT NULL`, unicidades de posição/sessão, coluna VIRTUAL, CHECKs/FKs e preferências
+válidos; `reps`/`weight_kg`/`done` preservados. Detalhes em §0.2.
 
 ### 7.4 Contração (schema definitivo)
 
@@ -844,8 +909,24 @@ gzip -t "backups/treino-${STAMP}.sql.gz"
   `Dump completed`; todas as 11 tabelas presentes. O dump **não foi
   restaurado**.
 - O backup pré-expansão (`treino-20261206T174756Z.sql`) foi preservado. Use o
-  dump pós-expansão como ponto de recuperação do estado atual e o
+  dump pós-expansão como ponto de recuperação do estado anterior à transição e o
   pré-expansão como ponto de reversão anterior à 4B.
+
+#### 9.1.3 Backup definitivo pré-transição (5A.2.2B)
+
+- Arquivo: `/home/carlos/backups/prumo/treino-pre-transition-20261208T004211Z.sql`
+  (21.486 bytes; modo `600`; fora do repositório).
+- SHA-256:
+  `c679623a93fa13f7f715815d12cfd3d7efa7446568eb5afabe489d858a4f2a38`;
+  sidecar `.sql.sha256` modo `600`.
+- Comando: `mysqldump` no container `treino-db`, com
+  `--single-transaction --no-tablespaces --routines --triggers --events` e
+  `--default-character-set=utf8mb4`, com o app/watcher parado.
+- Verificação: código de saída 0; 11 `CREATE TABLE`; 4 `INSERT`; marcador
+  `Dump completed`; somente `0001`/`0002` em `schema_migrations`. O dump **não
+  foi restaurado**.
+- Este é o ponto de recuperação pré-transição: contém o usuário e o fixture
+  antigo (`workout_id=4`) que foi removido antes de `1001`–`1003`.
 
 ### 9.2 Conferência dos dados existentes
 
@@ -881,26 +962,38 @@ DELETE FROM routines WHERE id IN (/* IDs confirmados */);
 - Se uma rotina for excluída, `workouts.routine_id` das sessões mantidas vira
   NULL por `ON DELETE SET NULL`.
 - Registre a data, os IDs removidos e o responsável pela autorização.
+- **Execução 5A.2.2B (08/12/2026):** após backup verificado e com escritores parados, foram
+  removidos `workout_id=4` e as entradas `4,5,6` em uma transação, depois de confirmar que o dia
+  tinha exatamente esses registros (1 usuário, 1 workout, 3 entradas, 0 séries). O usuário `id=1`
+  foi preservado; `AUTO_INCREMENT` não foi reiniciado. Fixtures dos testes funcionais (`7–9`) também
+  foram removidos ao final.
 
 ### 9.4 Recuperação
 
 Restauração sobre o banco atual (operação destrutiva, somente com autorização).
-Os backups da Fase 4B são SQL puro (não gzip): o **pós-expansão** está em
-`/home/carlos/backups/prumo/treino-post-expansion-20261206T181151Z.sql` e deve
-ser o ponto de recuperação do estado atual; o **pré-expansão** está em
-`/home/carlos/backups/prumo/treino-20261206T174756Z.sql`. Confira os SHA-256
-`ef3a70d7a01f05513b432f67aa2ea6f6ba127dac1459471e06b250f8a09b674d` e
-`080166bb5a52ed45175c6822d5fd41b9e1fe834afe1f0112a8c751b0f61a4306`,
-respectivamente, antes de qualquer uso. Exemplo (não execute sem autorização):
+Os backups são SQL puro (não gzip):
+- **pré-transição (5A.2.2B):**
+  `/home/carlos/backups/prumo/treino-pre-transition-20261208T004211Z.sql`, SHA-256
+  `c679623a93fa13f7f715815d12cfd3d7efa7446568eb5afabe489d858a4f2a38` — ponto de recuperação
+  para o estado anterior a `1001`–`1003`;
+- **pós-expansão (4B):**
+  `/home/carlos/backups/prumo/treino-post-expansion-20261206T181151Z.sql`, SHA-256
+  `ef3a70d7a01f05513b432f67aa2ea6f6ba127dac1459471e06b250f8a09b674d` — estado anterior à
+  transição;
+- **pré-expansão (4B):**
+  `/home/carlos/backups/prumo/treino-20261206T174756Z.sql`, SHA-256
+  `080166bb5a52ed45175c6822d5fd41b9e1fe834afe1f0112a8c751b0f61a4306` — reversão anterior à 4B.
+
+Confira o checksum e prefira restaurar primeiro em banco isolado. Exemplo (não execute sem
+autorização):
 
 ```bash
 docker exec -i treino-db sh -c \
   'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot --default-character-set=utf8mb4 "$MYSQL_DATABASE"' \
-  < /home/carlos/backups/prumo/treino-post-expansion-20261206T181151Z.sql
+  < /home/carlos/backups/prumo/treino-pre-transition-20261208T004211Z.sql
 ```
 
-Para reverter ao estado anterior à 4B, substitua o arquivo pelo backup
-pré-expansão. Para um dump gzip genérico:
+Para um dump gzip genérico:
 
 ```bash
 gunzip -c backups/treino-AAAA-MM-DDTHHMMSSZ.sql.gz \
@@ -927,41 +1020,42 @@ SELECT COUNT(*) FROM schema_migrations;
 Se uma migration falhou parcialmente e não há backup utilizável, a correção é
 manual e exige inspeção de `information_schema`; não presuma rollback.
 
-## 10. Compatibilidade com a aplicação atual (Fase 3)
+## 10. Compatibilidade com a aplicação atual (Fase 5A)
 
-O código atual em `services/workoutStore.js` continua usando:
+Com `multiSessionWorkouts = true`, a aplicação usa `sessionService`, `entryService`,
+`setService`, `sessionDashboard`, `executionService` e `/api`. `services/workoutStore.js` e
+`routes/workouts.js` permanecem no repositório como caminho legado desmontado/guardado; com o
+flag ativo, escrita por data/exercise_id retorna `409 LEGACY_WRITE_DISABLED` (ou 404, pois o
+roteador não é montado).
 
-- `workouts` com uma linha por `(user_id, workout_date)`;
-- `UNIQUE (workout_id, exercise_id)` para localizar/atualizar exercício;
-- `reps`, `weight_kg`, `done` na entrada;
-- `INSERT INTO workouts (user_id, workout_date) ... ON DUPLICATE KEY UPDATE`;
-- `INSERT INTO workout_entries (...) VALUES (...)` sem `position`;
-- exclusão da sessão quando ela fica sem exercícios.
-
-| Etapa | Compatível com o código atual? | Observação |
+| Etapa | Estado | Observação |
 | --- | --- | --- |
-| Expansão 0001/0002 (aplicada na 4B) | Sim | Colunas novas têm default/NULL; unicidades antigas permanecem; tabelas novas não são usadas |
-| Transição 1001 | Sim, com cautela | Preserva posições válidas, preenche NULL e cria `UNIQUE (workout_id, position)`; NULL continua permitido |
-| Transição 1002 | Sim | Apenas cria preferências padrão |
-| Transição 1003 | Não | Troca `UNIQUE (user_id, workout_date)` pela tripla, remove unicidade por exercício e exige `position` |
-| Contração 2001 | Não | Remove `reps`, `weight_kg`, `done` e seus CHECKs |
+| Expansão 0001/0002 | Aplicada na 4B | Compatível com o código antigo; tabelas novas não eram usadas |
+| Transição 1001 | Aplicada na 5A.2.2B | Backfill de posições e `UNIQUE (workout_id, position)` |
+| Transição 1002 | Aplicada na 5A.2.2B | Preferências padrão por usuário |
+| Transição 1003 | Aplicada na 5A.2.2B | Unicidade tripla, remoção da unicidade por exercício e `position NOT NULL` |
+| Contração 2001 | Pendente (5C) | Removerá `reps`, `weight_kg`, `done` e CHECKs; código novo não os utiliza |
 
-Impactos que a Fase 5A/5B deve tratar antes da contração:
+Resolvido na 5A:
 
-- `getDay` deve escolher uma sessão por ID (ou listar sessões do dia), não
-  assumir uma única linha por data.
-- `addEntry` deve criar/reutilizar uma sessão explícita e calcular
-  `sequence_in_day`; não pode depender do upsert por usuário/data.
-- `updateEntry`/`removeEntry` devem usar `entry_id`/`set_id`, não apenas
-  `exercise_id`, pois o exercício pode repetir.
-- `removeEntry` não deve excluir a sessão só porque ficou sem exercícios.
-- Novas rotas/serviços devem criar `workout_sets` e não preencher campos
-  agregados.
-- O frontend atual pode continuar lendo o formato antigo enquanto a transição
-  não for concluída; a interface não foi alterada nesta fase.
+- leitura por lista de sessões/`sequence_in_day` e seleção por `workoutId`;
+- criação explícita de sessão e cálculo transacional de `sequence_in_day`/`position`;
+- atualização/remoção por `entryId`/`setId`, permitindo exercício repetido;
+- sessão vazia preservada;
+- novos fluxos não escrevem `reps`/`weight_kg`/`done`;
+- frontend e API usam o modelo novo, sem dual-write.
 
-`db/init/01-schema.sql` agora representa o estado **final** e não deve ser usado
-para inicializar um banco que ainda roda o código da Fase 3.
+Resolvido na 5B.1 (backend de execução):
+
+- `start`/`pause`/`resume`/`finish` gravam `started_at`/`paused_at`/`paused_seconds`/
+  `duration_seconds` conforme §3.2.1, sem tocar `reps`/`weight_kg`/`done`;
+- `uq_workouts_active_user` é a proteção final da sessão ativa única (1062 → 409
+  `SESSION_ALREADY_ACTIVE`), com checagem antecipada dentro da transação;
+- 1205/1213 (lock wait/deadlock) viram 409 `CONCURRENCY_CONFLICT`, nunca 500;
+- nenhum endpoint de execução foi exercitado contra o MySQL real até aqui (5B.2).
+
+`db/init/01-schema.sql` representa o estado **final**; a contração `2001` é a única mudança
+estrutural pendente no banco em uso.
 
 ## 11. Autorização futura nos serviços
 
@@ -1041,13 +1135,14 @@ um usuário genérico, preservando o usuário existente do banco em uso.
 - **Múltiplas sessões**: consultas antigas que assumem uma sessão por data
   retornarão resultados ambíguos ou parciais após a transição 1003.
 - **Sessão ativa**: `active_user_id` é VIRTUAL para respeitar a FK em cascata;
-  o índice único protege contra corrida, mas o backend ainda precisa traduzir
-  o erro 1062 em resposta de conflito e validar transições.
+  o índice único protege contra corrida; desde a 5B.1 o backend traduz o 1062 em
+  `409 SESSION_ALREADY_ACTIVE` e valida as transições antes de escrever.
 - **Timezone**: `workout_date` é local; `started_at`/`finished_at` são UTC. O
   runner fixa e confirma a sessão MySQL em UTC, mas o cálculo do dia local
   continua sendo responsabilidade da aplicação.
-- **Cronômetro**: a estrutura existe, mas nenhuma lógica de timer, pausa ou
-  retomada foi implementada nesta fase.
+- **Cronômetro**: a lógica existe desde a 5B.1 (backend, §3.2.1), mas nunca foi
+  exercitada contra o MySQL real; a interface de execução e as séries em tela
+  pertencem à 5B.2.
 - **Volume**: séries sem carga externa não geram volume em kg; não preencha
   `actual_weight_kg` com peso corporal fictício.
 - **Metas**: apenas tipos calculáveis; composição corporal e conquistas
@@ -1067,13 +1162,15 @@ incremental: cada etapa valida o banco antes de expor a próxima mudança.
 | --- | --- | --- |
 | 4A (concluída) | Preparação e revisão dos arquivos SQL, runner e documentação | Nenhuma alteração executada |
 | 4B (concluída em 06/12/2026) | Backups pré/pós verificados, aplicação exclusiva das migrations de expansão e validação estrutural | `expansion/0001` e `0002` aplicadas; código atual ainda compatível |
-| 5A (próxima) | Adaptação dos serviços/rotas e transição coordenada | `transition/1001`–`1003`; escritores antigos parados |
-| 5B | Implementação da execução de treino e séries individuais | Serviços/rotas novos; sem nova mudança estrutural obrigatória |
+| 5A (concluída em 08/12/2026) | Serviços/rotas, UI, ensaio isolado e transição coordenada | `transition/1001`–`1003` aplicadas; flag ativa; escritores antigos desmontados |
+| 5B.1 (concluída em 08/12/2026) | Backend de execução: start/pause/resume/finish, cronômetro autoritativo, idempotência e 409 de concorrência | Nenhuma alteração de schema; usa `started_at`/`paused_at`/`paused_seconds`/`duration_seconds`/`active_user_id` |
+| 5B.2 (não iniciada) | Interface de execução, séries em tela e validação real dos endpoints | Serviços/rotas novos; sem nova mudança estrutural obrigatória |
 | 5C | Contração após validação funcional | `contraction/2001`; código antigo deixa de funcionar |
 | 6 | Rotinas e favoritos | Usa a estrutura já criada; sem contração adicional |
 | Demais | Evolução/histórico, perfil/metas/autenticação e validação final | Conforme `references/ROADMAP.md` |
 
-A Fase 4A **preparou** os arquivos e as regras. A Fase 4B **aplicou somente a
-expansão** com backup verificado e validação estrutural; o checkpoint gerou um
-segundo backup pós-expansão. A Fase 5A é a próxima etapa e exige autorização
-específica. Transição, contração e baseline continuam sem execução.
+A Fase 4A **preparou** os arquivos e as regras. A Fase 4B **aplicou a expansão** com backup
+verificado. A Fase 5A **aplicou a transição** e ativou o modelo novo, com backup pré-transição,
+validação estrutural e testes reais. A Fase 5B.1 implementou o backend de séries/cronômetros e
+a 5B.2 trará a interface e a validação real; a 5C executará a contração `2001`. Baseline
+permanece sem execução.
